@@ -37,16 +37,61 @@ export async function listen({ onText, onError, onEnd }: ListenHandlers): Promis
   };
 }
 
-export function speak(text: string, onDone: () => void) {
-  const plain = text.replace(/[*_#`]/g, '');
-  speech().stop();
-  speech().speak(plain, { onDone, onStopped: onDone, onError: onDone });
-}
+export type Speaker = {
+  /** Pass the answer as written so far: each newly completed sentence is queued. */
+  push: (text: string) => void;
+  /** Pass the whole answer: queues what is left, then calls onDone when the reading ends. */
+  finish: (text: string) => void;
+  stop: () => void;
+};
 
-export function stopSpeaking() {
-  try {
-    speech().stop();
-  } catch {
-    // No speech module in this build, so nothing is playing.
-  }
+export function createSpeaker(onDone: () => void): Speaker {
+  const engine = speech();
+  engine.stop();
+  let read = 0; // characters already queued
+  let waiting = 0; // sentences queued and not yet spoken
+  let complete = false;
+  let stopped = false;
+
+  const settle = () => {
+    if (!stopped && complete && waiting === 0) {
+      stopped = true;
+      onDone();
+    }
+  };
+  const say = (part: string) => {
+    const plain = part.replace(/[*_#`]/g, '').trim();
+    if (!plain) return;
+    waiting += 1;
+    const next = () => {
+      waiting -= 1;
+      settle();
+    };
+    // The phone's voice plays queued sentences in order.
+    engine.speak(plain, { onDone: next, onStopped: next, onError: next });
+  };
+
+  return {
+    push(text) {
+      if (stopped) return;
+      const rest = text.trimStart().slice(read);
+      // A sentence is complete once something follows its punctuation, so "4.5" is not split.
+      const match = rest.match(/^[\s\S]*[.!?]["')\]]?(?=\s)/);
+      if (!match) return;
+      read += match[0].length;
+      say(match[0]);
+    },
+    finish(text) {
+      if (stopped) return;
+      say(text.trimStart().slice(read));
+      complete = true;
+      settle();
+    },
+    stop() {
+      if (stopped) return;
+      stopped = true;
+      engine.stop();
+      onDone();
+    },
+  };
 }

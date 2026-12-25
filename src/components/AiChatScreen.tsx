@@ -6,7 +6,7 @@ import Svg, { Path, Rect } from 'react-native-svg';
 
 import { buildSystemPrompt, matchExercises } from '../ai/context';
 import { ask, hasDownloadedModel, isModelLoaded, loadModel } from '../ai/engine';
-import { listen, speak, stopSpeaking } from '../ai/voice';
+import { createSpeaker, listen, type Speaker } from '../ai/voice';
 import type { Exercise } from '../data';
 
 type ChatPalette = {
@@ -36,6 +36,7 @@ export function AiChatScreen({ palette, isDark, onBack, titleFont }: {
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState<number | null>(null);
   const stopListening = useRef<(() => void) | null>(null);
+  const speaker = useRef<Speaker | null>(null);
   // Set when the current draft was spoken, so its answer is read aloud.
   const spoken = useRef(false);
   const scroll = useRef<ScrollViewInstance>(null);
@@ -68,22 +69,25 @@ export function AiChatScreen({ palette, isDark, onBack, titleFont }: {
     return () => {
       mounted.current = false;
       stopListening.current?.();
-      stopSpeaking();
+      speaker.current?.stop();
     };
   }, []);
 
   const hush = () => {
-    stopSpeaking();
-    setSpeaking(null);
+    speaker.current?.stop();
+    speaker.current = null;
   };
 
-  const read = (index: number, text: string) => {
-    setSpeaking(index);
+  /** Starts reading the answer at this position; text is fed to the returned speaker. */
+  const startReading = (index: number): Speaker | null => {
+    hush();
     try {
-      speak(text, () => mounted.current && setSpeaking((current) => (current === index ? null : current)));
+      speaker.current = createSpeaker(() => mounted.current && setSpeaking((current) => (current === index ? null : current)));
+      setSpeaking(index);
+      return speaker.current;
     } catch {
-      setSpeaking(null);
       setError('Read aloud is not available on this phone.');
+      return null;
     }
   };
 
@@ -130,19 +134,22 @@ export function AiChatScreen({ palette, isDark, onBack, titleFont }: {
     setError(null);
     setAnswering(true);
     setMessages((list) => [...list, { from: 'you', text: question }, { from: 'hush', text: '' }]);
+    const answerIndex = messages.length + 1;
+    const reader = readAloud ? startReading(answerIndex) : null;
     const show = (text: string) => {
+      reader?.push(text);
       if (mounted.current) setMessages((list) => [...list.slice(0, -1), { from: 'hush', text }]);
     };
     // A follow-up such as "is it safe?" keeps the exercise from the last question.
     const named = matchExercises(question);
     if (named.length) focus.current = named;
-    const answerIndex = messages.length + 1;
     try {
       const answer = await ask(buildSystemPrompt(focus.current, previous.current), question, show);
       show(answer.trim());
       previous.current = { question, answer: answer.trim() };
-      if (readAloud && mounted.current) read(answerIndex, answer.trim());
+      reader?.finish(answer.trim());
     } catch (e) {
+      reader?.stop();
       if (!mounted.current) return;
       setMessages((list) => list.slice(0, -1));
       setError(e instanceof Error ? e.message : 'Hush could not answer.');
@@ -202,9 +209,9 @@ export function AiChatScreen({ palette, isDark, onBack, titleFont }: {
                   <Text selectable style={[styles.bubbleText, { color: message.from === 'you' ? palette.bg : palette.text }]}>
                     {message.text || 'Thinking…'}
                   </Text>
-                  {message.from === 'hush' && message.text && !(answering && index === messages.length - 1) ? (
+                  {message.from === 'hush' && message.text && (speaking === index || !(answering && index === messages.length - 1)) ? (
                     <Pressable
-                      onPress={() => (speaking === index ? hush() : read(index, message.text))}
+                      onPress={() => (speaking === index ? hush() : startReading(index)?.finish(message.text))}
                       accessibilityRole="button"
                       style={[styles.listen, { borderColor: palette.accent }]}
                     >
