@@ -49,6 +49,7 @@ import {
   ExerciseGuideSection,
   exerciseDetails,
 } from './src/exerciseDetails';
+import { AiChatScreen } from './src/components/AiChatScreen';
 import {
   applyPersonalization,
   basePersonalization,
@@ -126,6 +127,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('breathe');
   const [themeMode, setThemeMode] = useState<ThemeMode>('light');
   const [detail, setDetail] = useState<Detail>(null);
+  const [chatOpen, setChatOpen] = useState(false);
   const [activeExercise, setActiveExercise] = useState<Exercise | null>(null);
   const [activeMeditation, setActiveMeditation] = useState<Meditation | null>(null);
   const [completedSessions, setCompletedSessions] = useState(0);
@@ -205,6 +207,15 @@ export default function App() {
     return () => subscription.remove();
   }, [detail, activeExercise, activeMeditation]);
 
+  useEffect(() => {
+    if (!chatOpen) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setChatOpen(false);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [chatOpen]);
+
   const completeSession = (minutes: number) => {
     setCompletedSessions((value) => value + 1);
     setMindfulMinutes((value) => value + minutes);
@@ -218,6 +229,17 @@ export default function App() {
     return (
       <OnboardingFlow
         onComplete={() => setLaunchState('app')}
+      />
+    );
+  }
+
+  if (chatOpen) {
+    return (
+      <AiChatScreen
+        palette={palette}
+        isDark={palette === palettes.dark}
+        onBack={() => setChatOpen(false)}
+        titleFont={titleFontsLoaded ? TITLE_FONT_FAMILY : undefined}
       />
     );
   }
@@ -292,6 +314,7 @@ export default function App() {
         {tab === 'breathe' && (
           <Library
             title="Just Breathe"
+            onAiPress={() => setChatOpen(true)}
             items={exercises}
             palette={palette}
             accent="breath"
@@ -382,9 +405,11 @@ function Library<T extends Exercise | Meditation>({
   palette,
   accent,
   onPress,
+  onAiPress,
   titleFontsLoaded,
 }: {
   title: string;
+  onAiPress?: () => void;
   items: T[];
   palette: Palette;
   accent: 'breath' | 'meditation';
@@ -405,7 +430,19 @@ function Library<T extends Exercise | Meditation>({
         <Text style={[styles.eyebrow, { color: accent === 'breath' ? palette.accent : palette.meditation }]}>
           {accent === 'breath' ? 'CHOOSE YOUR PATH' : 'FIND YOUR CALM'}
         </Text>
-        <Text style={[styles.title, { color: palette.text }, titleFontsLoaded && { fontFamily: TITLE_FONT_FAMILY }]}>{title}</Text>
+        <View style={styles.titleRow}>
+          <Text style={[styles.title, styles.titleInRow, { color: palette.text }, titleFontsLoaded && { fontFamily: TITLE_FONT_FAMILY }]}>{title}</Text>
+          {onAiPress && (
+            <Pressable
+              onPress={onAiPress}
+              accessibilityRole="button"
+              accessibilityLabel="AI chat"
+              style={({ pressed }) => [styles.aiButton, { backgroundColor: palette.accent, opacity: pressed ? 0.7 : 1 }]}
+            >
+              <Text style={[styles.aiButtonText, { color: palette.bg }]}>AI</Text>
+            </Pressable>
+          )}
+        </View>
       </View>
       <ScrollView contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}>
         {accent === 'breath' && items.map((item) => (
@@ -1997,6 +2034,10 @@ const styles = StyleSheet.create({
   libraryHeading: { paddingHorizontal: 20, paddingTop: 30 },
   eyebrow: { fontSize: 11, fontWeight: '700', letterSpacing: 1.8, marginBottom: 8 },
   title: { fontSize: 40, fontWeight: '400', letterSpacing: -1.2 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  titleInRow: { flexShrink: 1 },
+  aiButton: { minWidth: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
+  aiButtonText: { fontSize: 16, fontWeight: '700' },
   categorySection: { marginTop: 2 },
   categorySeparator: { height: 0.5, marginBottom: 14, marginHorizontal: 18 },
   categoryCardSpacing: { marginBottom: 12 },

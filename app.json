@@ -12,6 +12,24 @@
     },
     "android": {
       "package": "com.sheldondesousa.thehushinitiative"
-    }
+    },
+    "plugins": [
+      "react-native-litert-lm",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26,
+            "extraProguardRules": "-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-keep class com.google.ai.edge.litert.** { *; }\n-keep class com.google.ai.edge.litertlm.** { *; }"
+          }
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Hush uses the microphone so you can speak your question."
+        }
+      ]
+    ]
   }
 }
