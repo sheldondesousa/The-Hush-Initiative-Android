@@ -22,13 +22,20 @@ export function loadModel(onProgress: (progress: number) => void): Promise<void>
     // Required here, not at the top, so Expo Go (without the native code) still opens the app.
     const litert = require('react-native-litert-lm') as typeof import('react-native-litert-lm');
     const instance = litert.createLLM();
+    // Same approach as UnCork: GPU first, then CPU. forceLoad skips the library's memory
+    // estimate, which refuses this model on phones that can in fact run it.
+    const load = (backend: 'gpu' | 'cpu') => instance.loadModel(
+      litert.GEMMA_4_E2B_IT,
+      { backend, forceLoad: true, maxContextTokens: 4096, maxOutputTokens: 256 },
+      (progress) => listeners.forEach((listener) => listener(progress)),
+    );
     try {
-      await instance.loadModel(
-        litert.GEMMA_4_E2B_IT,
-        { maxContextTokens: 4096, maxOutputTokens: 256 },
-        (progress) => listeners.forEach((listener) => listener(progress)),
-      );
+      await load('gpu').catch((error) => {
+        console.warn('Hush AI: GPU load failed, trying CPU.', String(error));
+        return load('cpu');
+      });
     } catch (error) {
+      console.warn('Hush AI: model load failed.', String(error));
       instance.close();
       throw error;
     }
