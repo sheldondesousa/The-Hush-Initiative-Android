@@ -26,7 +26,7 @@ export function loadModel(onProgress: (progress: number) => void): Promise<void>
     // estimate, which refuses this model on phones that can in fact run it.
     const load = (backend: 'gpu' | 'cpu') => instance.loadModel(
       litert.GEMMA_4_E2B_IT,
-      { backend, forceLoad: true, maxContextTokens: 4096, maxOutputTokens: 256 },
+      { backend, forceLoad: true, maxContextTokens: 8192, maxOutputTokens: 256 },
       (progress) => listeners.forEach((listener) => listener(progress)),
     );
     try {
