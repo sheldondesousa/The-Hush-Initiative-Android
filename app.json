@@ -12,6 +12,17 @@
     },
     "android": {
       "package": "com.sheldondesousa.thehushinitiative"
-    }
+    },
+    "plugins": [
+      "react-native-litert-lm",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
+      ]
+    ]
   }
 }

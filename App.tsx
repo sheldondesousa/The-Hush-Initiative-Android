@@ -9,7 +9,6 @@ import * as Haptics from 'expo-haptics';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert,
   Animated,
   BackHandler,
   Easing,
@@ -50,6 +49,7 @@ import {
   ExerciseGuideSection,
   exerciseDetails,
 } from './src/exerciseDetails';
+import { AiChatScreen } from './src/components/AiChatScreen';
 import {
   applyPersonalization,
   basePersonalization,
@@ -127,6 +127,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('breathe');
   const [themeMode, setThemeMode] = useState<ThemeMode>('light');
   const [detail, setDetail] = useState<Detail>(null);
+  const [chatOpen, setChatOpen] = useState(false);
   const [activeExercise, setActiveExercise] = useState<Exercise | null>(null);
   const [activeMeditation, setActiveMeditation] = useState<Meditation | null>(null);
   const [completedSessions, setCompletedSessions] = useState(0);
@@ -206,6 +207,15 @@ export default function App() {
     return () => subscription.remove();
   }, [detail, activeExercise, activeMeditation]);
 
+  useEffect(() => {
+    if (!chatOpen) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setChatOpen(false);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [chatOpen]);
+
   const completeSession = (minutes: number) => {
     setCompletedSessions((value) => value + 1);
     setMindfulMinutes((value) => value + minutes);
@@ -219,6 +229,17 @@ export default function App() {
     return (
       <OnboardingFlow
         onComplete={() => setLaunchState('app')}
+      />
+    );
+  }
+
+  if (chatOpen) {
+    return (
+      <AiChatScreen
+        palette={palette}
+        isDark={palette === palettes.dark}
+        onBack={() => setChatOpen(false)}
+        titleFont={titleFontsLoaded ? TITLE_FONT_FAMILY : undefined}
       />
     );
   }
@@ -293,8 +314,7 @@ export default function App() {
         {tab === 'breathe' && (
           <Library
             title="Just Breathe"
-            // Placeholder until the on-device AI chat is built.
-            onAiPress={() => Alert.alert('AI', 'AI chat is coming soon.')}
+            onAiPress={() => setChatOpen(true)}
             items={exercises}
             palette={palette}
             accent="breath"
