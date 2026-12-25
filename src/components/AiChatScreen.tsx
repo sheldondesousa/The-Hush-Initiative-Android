@@ -2,9 +2,11 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Path, Rect } from 'react-native-svg';
 
 import { buildSystemPrompt, matchExercises } from '../ai/context';
 import { ask, hasDownloadedModel, isModelLoaded, loadModel } from '../ai/engine';
+import { listen, speak, stopSpeaking } from '../ai/voice';
 import type { Exercise } from '../data';
 
 type ChatPalette = {
@@ -31,6 +33,11 @@ export function AiChatScreen({ palette, isDark, onBack, titleFont }: {
   const focus = useRef<Exercise[]>([]);
   const previous = useRef<{ question: string; answer: string } | undefined>(undefined);
   const mounted = useRef(true);
+  const [listening, setListening] = useState(false);
+  const [speaking, setSpeaking] = useState<number | null>(null);
+  const stopListening = useRef<(() => void) | null>(null);
+  // Set when the current draft was spoken, so its answer is read aloud.
+  const spoken = useRef(false);
   const scroll = useRef<ScrollViewInstance>(null);
 
   const start = async () => {
@@ -58,12 +65,67 @@ export function AiChatScreen({ palette, isDark, onBack, titleFont }: {
           else setStatus('setup');
         });
     }
-    return () => { mounted.current = false; };
+    return () => {
+      mounted.current = false;
+      stopListening.current?.();
+      stopSpeaking();
+    };
   }, []);
+
+  const hush = () => {
+    stopSpeaking();
+    setSpeaking(null);
+  };
+
+  const read = (index: number, text: string) => {
+    setSpeaking(index);
+    try {
+      speak(text, () => mounted.current && setSpeaking((current) => (current === index ? null : current)));
+    } catch {
+      setSpeaking(null);
+      setError('Read aloud is not available on this phone.');
+    }
+  };
+
+  const endListening = () => {
+    stopListening.current?.();
+    stopListening.current = null;
+    setListening(false);
+  };
+
+  const toggleMic = async () => {
+    if (listening) return endListening();
+    hush();
+    setError(null);
+    setListening(true);
+    try {
+      const stop = await listen({
+        onText: (text) => {
+          spoken.current = true;
+          setDraft(text);
+        },
+        onError: (message) => mounted.current && setError(message),
+        onEnd: () => {
+          stopListening.current = null;
+          if (mounted.current) setListening(false);
+        },
+      });
+      if (mounted.current) stopListening.current = stop;
+      else stop();
+    } catch (e) {
+      if (!mounted.current) return;
+      setListening(false);
+      setError(e instanceof Error ? e.message : 'Voice input is not available on this phone.');
+    }
+  };
 
   const send = async (value: string) => {
     const question = value.trim();
     if (!question || answering) return;
+    const readAloud = spoken.current;
+    spoken.current = false;
+    endListening();
+    hush();
     setDraft('');
     setError(null);
     setAnswering(true);
@@ -74,10 +136,12 @@ export function AiChatScreen({ palette, isDark, onBack, titleFont }: {
     // A follow-up such as "is it safe?" keeps the exercise from the last question.
     const named = matchExercises(question);
     if (named.length) focus.current = named;
+    const answerIndex = messages.length + 1;
     try {
       const answer = await ask(buildSystemPrompt(focus.current, previous.current), question, show);
       show(answer.trim());
       previous.current = { question, answer: answer.trim() };
+      if (readAloud && mounted.current) read(answerIndex, answer.trim());
     } catch (e) {
       if (!mounted.current) return;
       setMessages((list) => list.slice(0, -1));
@@ -138,6 +202,15 @@ export function AiChatScreen({ palette, isDark, onBack, titleFont }: {
                   <Text selectable style={[styles.bubbleText, { color: message.from === 'you' ? palette.bg : palette.text }]}>
                     {message.text || 'Thinking…'}
                   </Text>
+                  {message.from === 'hush' && message.text && !(answering && index === messages.length - 1) ? (
+                    <Pressable
+                      onPress={() => (speaking === index ? hush() : read(index, message.text))}
+                      accessibilityRole="button"
+                      style={[styles.listen, { borderColor: palette.accent }]}
+                    >
+                      <Text style={[styles.listenText, { color: palette.accent }]}>{speaking === index ? 'Stop' : 'Listen'}</Text>
+                    </Pressable>
+                  ) : null}
                 </View>
               ))}
               {error && <Text style={[styles.note, { color: palette.text }]}>{error}</Text>}
@@ -145,14 +218,26 @@ export function AiChatScreen({ palette, isDark, onBack, titleFont }: {
             <View style={[styles.inputBar, { borderTopColor: palette.border }]}>
               <TextInput
                 value={draft}
-                onChangeText={setDraft}
+                onChangeText={(text) => {
+                  if (!text) spoken.current = false;
+                  setDraft(text);
+                }}
                 onSubmitEditing={() => send(draft)}
-                placeholder="Ask about an exercise"
+                placeholder={listening ? 'Listening…' : 'Type or tap the mic'}
                 placeholderTextColor={palette.muted}
                 accessibilityLabel="Your question"
                 returnKeyType="send"
                 style={[styles.input, { backgroundColor: palette.surface, borderColor: palette.border, color: palette.text }]}
               />
+              <Pressable
+                onPress={toggleMic}
+                disabled={answering}
+                accessibilityRole="button"
+                accessibilityLabel={listening ? 'Stop listening' : 'Speak your question'}
+                style={[styles.send, { backgroundColor: listening ? '#D97D46' : palette.surface, opacity: answering ? 0.4 : 1 }]}
+              >
+                <MicIcon color={listening ? '#1A1A1A' : palette.text} />
+              </Pressable>
               <Pressable
                 onPress={() => send(draft)}
                 disabled={answering || !draft.trim()}
@@ -197,7 +282,18 @@ export function AiChatScreen({ palette, isDark, onBack, titleFont }: {
   );
 }
 
+function MicIcon({ color }: { color: string }) {
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round">
+      <Rect x={9} y={3} width={6} height={12} rx={3} />
+      <Path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+    </Svg>
+  );
+}
+
 const styles = StyleSheet.create({
+  listen: { alignSelf: 'flex-start', marginTop: 10, minHeight: 40, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 20, borderWidth: 1 },
+  listenText: { fontSize: 13, fontWeight: '600' },
   fill: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1 },
   headerSide: { width: 60 },
