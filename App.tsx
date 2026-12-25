@@ -9,6 +9,7 @@ import * as Haptics from 'expo-haptics';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+  Alert,
   Animated,
   BackHandler,
   Easing,
@@ -292,6 +293,8 @@ export default function App() {
         {tab === 'breathe' && (
           <Library
             title="Just Breathe"
+            // Placeholder until the on-device AI chat is built.
+            onAiPress={() => Alert.alert('AI', 'AI chat is coming soon.')}
             items={exercises}
             palette={palette}
             accent="breath"
@@ -382,9 +385,11 @@ function Library<T extends Exercise | Meditation>({
   palette,
   accent,
   onPress,
+  onAiPress,
   titleFontsLoaded,
 }: {
   title: string;
+  onAiPress?: () => void;
   items: T[];
   palette: Palette;
   accent: 'breath' | 'meditation';
@@ -405,7 +410,19 @@ function Library<T extends Exercise | Meditation>({
         <Text style={[styles.eyebrow, { color: accent === 'breath' ? palette.accent : palette.meditation }]}>
           {accent === 'breath' ? 'CHOOSE YOUR PATH' : 'FIND YOUR CALM'}
         </Text>
-        <Text style={[styles.title, { color: palette.text }, titleFontsLoaded && { fontFamily: TITLE_FONT_FAMILY }]}>{title}</Text>
+        <View style={styles.titleRow}>
+          <Text style={[styles.title, styles.titleInRow, { color: palette.text }, titleFontsLoaded && { fontFamily: TITLE_FONT_FAMILY }]}>{title}</Text>
+          {onAiPress && (
+            <Pressable
+              onPress={onAiPress}
+              accessibilityRole="button"
+              accessibilityLabel="AI chat"
+              style={({ pressed }) => [styles.aiButton, { backgroundColor: palette.accent, opacity: pressed ? 0.7 : 1 }]}
+            >
+              <Text style={[styles.aiButtonText, { color: palette.bg }]}>AI</Text>
+            </Pressable>
+          )}
+        </View>
       </View>
       <ScrollView contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}>
         {accent === 'breath' && items.map((item) => (
@@ -1997,6 +2014,10 @@ const styles = StyleSheet.create({
   libraryHeading: { paddingHorizontal: 20, paddingTop: 30 },
   eyebrow: { fontSize: 11, fontWeight: '700', letterSpacing: 1.8, marginBottom: 8 },
   title: { fontSize: 40, fontWeight: '400', letterSpacing: -1.2 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  titleInRow: { flexShrink: 1 },
+  aiButton: { minWidth: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
+  aiButtonText: { fontSize: 16, fontWeight: '700' },
   categorySection: { marginTop: 2 },
   categorySeparator: { height: 0.5, marginBottom: 14, marginHorizontal: 18 },
   categoryCardSpacing: { marginBottom: 12 },
