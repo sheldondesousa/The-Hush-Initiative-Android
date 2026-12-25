@@ -8,6 +8,8 @@ let model: LiteRTLMInstance | null = null;
 let loading: Promise<void> | null = null;
 const listeners = new Set<(progress: number) => void>();
 
+const seconds = (since: number) => `${((Date.now() - since) / 1000).toFixed(1)} s`;
+
 export const isModelLoaded = () => model !== null;
 
 export async function hasDownloadedModel() {
@@ -29,11 +31,16 @@ export function loadModel(onProgress: (progress: number) => void): Promise<void>
       { backend, forceLoad: true, maxContextTokens: 8192, maxOutputTokens: 256 },
       (progress) => listeners.forEach((listener) => listener(progress)),
     );
+    const started = Date.now();
+    let backend = 'GPU';
     try {
+      // The time includes the download on the first run.
       await load('gpu').catch((error) => {
         console.warn('Hush AI: GPU load failed, trying CPU.', String(error));
+        backend = 'CPU';
         return load('cpu');
       });
+      console.log(`Hush AI: model loaded on ${backend} in ${seconds(started)}.`);
     } catch (error) {
       console.warn('Hush AI: model load failed.', String(error));
       instance.close();
@@ -52,9 +59,12 @@ export async function ask(systemPrompt: string, question: string, onText: (text:
   if (!model) throw new Error('The model is not loaded.');
   model.resetConversation(undefined, systemPrompt);
   let text = '';
+  const started = Date.now();
   const reply = await model.execute([{ type: 'text', text: question }], (token) => {
+    if (!text && token) console.log(`Hush AI: first words after ${seconds(started)}.`);
     text += token;
     onText(text);
   });
+  console.log(`Hush AI: answer finished after ${seconds(started)}.`);
   return reply;
 }
