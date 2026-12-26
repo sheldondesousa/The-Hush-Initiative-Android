@@ -41,6 +41,12 @@ export function createChat() {
     async send(question: string, { onText, onTiming }: Events = {}): Promise<Turn> {
       const asked = Date.now();
       const retrieved = retrieve(question, topic);
+      // Left out of the chat's memory altogether: what was being discussed stays as it was.
+      if (retrieved.unremembered) {
+        onText?.(retrieved.notice!);
+        const remembered = (summarising ?? Promise.resolve()).then(() => summary ?? '');
+        return { text: retrieved.notice!, remembered };
+      }
       topic = { focus: retrieved.focus, offered: retrieved.offered };
       // A health message comes from the app itself, so it shows at once and does not depend on the model.
       const notice = retrieved.notice ? `${retrieved.notice}\n\n` : '';

@@ -142,7 +142,7 @@ export type Topic = { focus: Exercise[]; offered: Offer | false };
  * ("is it easy?"), the overview of the ones last asked about; the essentials of those meant for the
  * intention it mentions; the list, for a general question; otherwise the last overview again.
  */
-export function retrieve(question: string, topic: Topic): Topic & { info: string; question: string; notice?: string } {
+export function retrieve(question: string, topic: Topic): Topic & { info: string; question: string; notice?: string; unremembered?: boolean } {
   const { focus } = topic;
   const join = (list: Exercise[], info: (e: Exercise) => string) => list.map(info).join('\n\n');
   const about = (list: Exercise[], offered: Offer | false = false, asked = question) =>
@@ -152,7 +152,8 @@ export function retrieve(question: string, topic: Topic): Topic & { info: string
   // phone numbers from memory.
   const crisis = ALIAS_GROUPS[0];
   if (matchSections(question).notice === crisis.message) {
-    return { info: '', focus, offered: false, question, notice: crisis.message };
+    // Neither the message nor the reply goes into the summary of the chat.
+    return { info: '', focus, offered: false, question, notice: crisis.message, unremembered: true };
   }
 
   const named = matchExercises(question);
