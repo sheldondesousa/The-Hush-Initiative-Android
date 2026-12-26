@@ -4,8 +4,7 @@ export type DetailPhase = {
   label: string;
   seconds: number;
   toLevel?: number;
-  /** Width in the rhythm graph, when the true length is too narrow for the label. */
-  graphSeconds?: number;
+  spike?: boolean;
 };
 export type PreviewKind = 'box' | 'arc' | 'wave' | 'sigh' | 'triangles' | 'lens' | 'diaphragm';
 
@@ -139,9 +138,9 @@ export const exerciseDetails: Record<string, ExerciseDetailConfig> = {
   sigh: {
     summary: 'The physiological sigh is a science-backed breathing technique featuring a double inhale (1 long, 1 short) followed by a long, slow exhale. It is designed to rapidly offload carbon dioxide and trigger the parasympathetic nervous system for stress relief.\n\nSuggested: Total INHALE of 4 seconds (approx)',
     phases: [
-      { label: 'INHALE', seconds: 3, toLevel: 0.75, graphSeconds: 5.5 },
-      { label: 'TOP UP', seconds: 1, toLevel: 1, graphSeconds: 2.4 },
-      { label: 'EXHALE', seconds: 8, graphSeconds: 5.5 },
+      { label: 'INHALE', seconds: 3, toLevel: 0.5 },
+      { label: 'TOP UP', seconds: 1, toLevel: 1, spike: true },
+      { label: 'EXHALE', seconds: 8 },
     ],
     flow: 'Expand-Collapse',
     preview: 'sigh',

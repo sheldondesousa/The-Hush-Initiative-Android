@@ -828,7 +828,7 @@ function ExerciseSummary({ description, palette }: { description: string; palett
 }
 
 function buildFlowPaths(phases: DetailPhase[]) {
-  const total = phases.reduce((sum, phase) => sum + (phase.graphSeconds ?? phase.seconds), 0);
+  const total = phases.reduce((sum, phase) => sum + phase.seconds, 0);
   let level = 0;
   let x = 0;
   const commands: string[] = [];
@@ -837,13 +837,16 @@ function buildFlowPaths(phases: DetailPhase[]) {
     if (phase.toLevel !== undefined) level = phase.toLevel;
     else if (phase.label === 'TOP UP' || phase.label.startsWith('INHALE')) level = 1;
     else if (phase.label.startsWith('EXHALE')) level = 0;
-    const width = ((phase.graphSeconds ?? phase.seconds) / total) * 1000;
+    const width = (phase.seconds / total) * 1000;
     const x2 = x + width;
     const y1 = 56 - startLevel * 48;
     const y2 = 56 - level * 48;
     if (index === 0) commands.push(`M${x},${y1}`);
     if (Math.abs(y1 - y2) < 0.5) commands.push(`L${x2},${y2}`);
-    else {
+    else if (phase.spike) {
+      const control = x + width * 0.05;
+      commands.push(`C${control},${y2} ${control},${y2} ${x2},${y2}`);
+    } else {
       const midpointX = x + width * 0.5;
       const midpointY = y1 + (y2 - y1) * 0.5;
       commands.push(`C${x + width / 6},${y1} ${x + width / 3},${y1 + (y2 - y1) * 0.1875} ${midpointX},${midpointY}`);
@@ -865,7 +868,7 @@ function ExerciseRhythm({ config, palette, titleFontsLoaded }: { config: Exercis
   const flowPaths = buildFlowPaths(phases);
   let boundary = 0;
   const phaseBoundaries = phases.slice(0, -1).map((phase) => {
-    boundary += ((phase.graphSeconds ?? phase.seconds) / flowPaths.total) * 1000;
+    boundary += (phase.seconds / flowPaths.total) * 1000;
     return boundary;
   });
 
@@ -896,11 +899,11 @@ function ExerciseRhythm({ config, palette, titleFontsLoaded }: { config: Exercis
         </View>
         <View style={styles.phaseStrip}>
           {phases.map((phase, index) => (
-            <View key={`${phase.label}-${index}`} style={[styles.phaseColumn, { flex: phase.graphSeconds ?? phase.seconds }, index > 0 && { borderLeftColor: palette.border, borderLeftWidth: 0.5 }]}>
+            <View key={`${phase.label}-${index}`} style={[styles.phaseColumn, { flex: phase.seconds }, index > 0 && { borderLeftColor: palette.border, borderLeftWidth: 0.5 }]}>
               <Text style={[styles.phaseDuration, { color: palette.text }]}>
                 {phase.seconds}<Text style={[styles.phaseUnit, { color: palette.muted }]}>s</Text>
               </Text>
-              <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.phaseLabel, { color: palette.text }]}>{phase.label}</Text>
+              <Text style={[styles.phaseLabel, phase.label === 'TOP UP' && styles.phaseLabelStacked, { color: palette.text }]}>{phase.label}</Text>
             </View>
           ))}
         </View>
@@ -2100,7 +2103,9 @@ const styles = StyleSheet.create({
   phaseColumn: { flex: 1, alignItems: 'center' },
   phaseDuration: { fontSize: 16, fontWeight: '500' },
   phaseUnit: { fontSize: 13, fontWeight: '400' },
-  phaseLabel: { marginTop: 4, fontSize: 12, letterSpacing: 0.65 },
+  phaseLabel: { marginTop: 4, fontSize: 12, letterSpacing: 0.65, textAlign: 'center' },
+  // Two lines, centred on the 1s column, which is narrower than the word "TOP" on some phones.
+  phaseLabelStacked: { width: 40 },
   boxPreviewCard: { borderWidth: 0.5, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 8, overflow: 'hidden' },
   previewFlowLabel: { fontSize: 14, lineHeight: 20, marginBottom: 12 },
   guideBox: { borderWidth: 0.5, borderRadius: 16, overflow: 'hidden' },
