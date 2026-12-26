@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 
 import {
-  OFFER, SUMMARY_PROMPT, SYSTEM_PROMPT, buildSummaryRequest, buildUserMessage, retrieve, summarise, trimSummary, type Topic,
+  OFFER, SUMMARY_PROMPT, SYSTEM_PROMPT, backgroundFor, buildSummaryRequest, buildUserMessage, retrieve, summarise, trimSummary, type Topic,
 } from '../ai/context';
 import { ask, hasDownloadedModel, isModelLoaded, loadModel } from '../ai/engine';
 import { createSpeaker, listen, type Speaker } from '../ai/voice';
@@ -199,7 +199,7 @@ export function AiChatScreen({ palette, isDark, onBack, titleFont }: {
         addTiming(answerIndex, { wait: since(asked) });
       }
       let started = false;
-      const answer = await ask(SYSTEM_PROMPT, buildUserMessage(retrieved.info, retrieved.question, summary.current), (text) => {
+      const answer = await ask(SYSTEM_PROMPT, buildUserMessage(retrieved.info, retrieved.question, backgroundFor(question, summary.current)), (text) => {
         if (!started && text) {
           started = true;
           // From the tap on Send, so it includes any wait for the summary.
