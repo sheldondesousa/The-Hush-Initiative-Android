@@ -254,3 +254,10 @@ export function buildUserMessage(info: string, question: string, summary?: strin
   const parts = [summary ? `Background from earlier chat: ${summary}` : '', info ? `Exercise information:\n${info}` : ''].filter(Boolean);
   return parts.length ? [...parts, `Question: ${question}`].join('\n\n') : question;
 }
+
+// A reply that turns the question down, or sends the user to a doctor or someone close.
+const DECLINES = /\bI(?: am|['’]m)? (?:cannot|can['’]t|can only|do not|don['’]t|am not|not able|unable|sorry|Hush|a guide)\b|\bprovided to me does not\b|\b(?:information|context)(?: provided| below)? does not\b/i;
+const REFERS_ON = /\b(?:doctor|health ?care|medical|clinician|pharmacist|counsell?or|therapist|friend|family member|trusted (?:adult|person)|emergency|help facility|support service|reach out)/i;
+
+/** Whether a question and its reply stay out of the summary of the chat. */
+export const leftOutOfSummary = (reply: string) => DECLINES.test(reply) || REFERS_ON.test(reply);

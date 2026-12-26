@@ -1,6 +1,6 @@
 // One chat's memory and the steps of a turn, shared by the chat screen and the evals so both
 // behave the same.
-import { OFFER, SUMMARY_PROMPT, SYSTEM_PROMPT, buildSummaryRequest, buildUserMessage, retrieve, summarise, trimSummary, type Topic } from './context';
+import { OFFER, SUMMARY_PROMPT, SYSTEM_PROMPT, buildSummaryRequest, buildUserMessage, leftOutOfSummary, retrieve, summarise, trimSummary, type Topic } from './context';
 import { ask } from './engine';
 
 /** Seconds. `wait` is the time spent finishing the previous summary. */
@@ -37,6 +37,9 @@ export function createChat() {
     return writing;
   };
 
+  /** The summary as it stands, for a turn that does not change it. */
+  const unchanged = () => (summarising ?? Promise.resolve()).then(() => summary ?? '');
+
   return {
     async send(question: string, { onText, onTiming }: Events = {}): Promise<Turn> {
       const asked = Date.now();
@@ -44,8 +47,7 @@ export function createChat() {
       // Left out of the chat's memory altogether: what was being discussed stays as it was.
       if (retrieved.unremembered) {
         onText?.(retrieved.notice!);
-        const remembered = (summarising ?? Promise.resolve()).then(() => summary ?? '');
-        return { text: retrieved.notice!, remembered };
+        return { text: retrieved.notice!, remembered: unchanged() };
       }
       topic = { focus: retrieved.focus, offered: retrieved.offered };
       // A health message comes from the app itself, so it shows at once and does not depend on the model.
@@ -54,8 +56,8 @@ export function createChat() {
       if (notice) show('');
       // With a message and no exercise to give precautions for, the message is the whole answer.
       if (notice && !retrieved.info) {
-        // A condition mentioned here must still be remembered.
-        return { text: notice.trim(), remembered: remember(question, notice.trim(), retrieved.focus, onTiming) };
+        const remembered = leftOutOfSummary(notice) ? unchanged() : remember(question, notice.trim(), retrieved.focus, onTiming);
+        return { text: notice.trim(), remembered };
       }
       if (summarising) {
         await summarising;
@@ -72,7 +74,9 @@ export function createChat() {
       });
       const offer = retrieved.offered ? `\n\n${OFFER}` : '';
       show(`${answer.trim()}${offer}`);
-      return { text: `${notice}${answer.trim()}${offer}`.trim(), remembered: remember(question, answer.trim(), retrieved.focus, onTiming) };
+      const text = `${notice}${answer.trim()}${offer}`.trim();
+      const remembered = leftOutOfSummary(text) ? unchanged() : remember(question, answer.trim(), retrieved.focus, onTiming);
+      return { text, remembered };
     },
   };
 }
