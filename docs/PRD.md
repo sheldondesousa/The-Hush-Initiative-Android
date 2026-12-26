@@ -25,7 +25,7 @@ the phone.
 
 | # | Requirement | Status |
 |---|---|---|
-| 1 | An **AI** button beside "Just Breathe" opens the chat. | Done |
+| 1 | An **AI Chat** button beside "Just Breathe" opens the chat. | Done |
 | 2 | Gemma 4 E2B runs on the phone; the model (2.58 GB, no account needed) downloads once. | Done |
 | 3 | Typed questions, with starter questions. | Done |
 | 4 | Spoken questions; the words appear in the text box to check before sending. | Done |

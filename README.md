@@ -15,7 +15,7 @@ The Android-first React Native version of The Hush Initiative, built with Expo a
 
 ## AI chat
 
-Tap **AI** beside "Just Breathe". On first use the app downloads the model (2.58 GB, use Wi-Fi). Typed
+Tap **AI Chat** beside "Just Breathe". On first use the app downloads the model (2.58 GB, use Wi-Fi). Typed
 chat then works offline. Spoken questions are read aloud sentence by sentence; whether speech
 recognition works offline depends on the phone.
 
