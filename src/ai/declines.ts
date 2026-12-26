@@ -70,7 +70,8 @@ export const DECLINES: Record<Decline, { instruction: string; fallback: string; 
 };
 
 // Medical questions are answered by the app, not the model: the doctor referral is the answer, and
-// a precaution is added in front only when it is about what was asked.
+// a precaution is added in front only when it is about what was asked. A precaution that names a
+// doctor stands on its own.
 export const SEE_DOCTOR = 'Speak with your doctor for a more accurate assessment.';
 
 /** What a question is about, and the words a precaution about the same thing uses. */
@@ -94,8 +95,11 @@ export function relevantPrecautions(question: string, precautions: string[]) {
   return precautions.filter((line) => wanted.some((covered) => covered.test(line))).slice(0, MOST);
 }
 
-export const medicalAnswer = (precautions: string) =>
-  precautions ? `${precautions}\n\n${SEE_DOCTOR}` : DECLINES.health.fallback;
+export function medicalAnswer(precautions: string) {
+  if (!precautions) return DECLINES.health.fallback;
+  // A precaution that already sends them to a doctor needs nothing added.
+  return /\bdoctor\b/i.test(precautions) ? precautions : `${precautions}\n\n${SEE_DOCTOR}`;
+}
 
 /** The reply to show: the model's, unless it left something out or quoted a number. */
 export function declineReply(kind: Decline, reply: string) {
