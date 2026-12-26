@@ -54,15 +54,26 @@ const SAYS_YES = /^\s*(yes|yeah|yep|yup|sure|ok|okay|please|go on|go ahead|tell 
 
 const SAYS_NO = /^\s*(no|nope|nah|not (now|really)|i'?m (good|fine))\b/i;
 
-const SECTIONS = Object.entries(SECTION_ALIASES).map(
-  ([id, words]) => ({ id, pattern: new RegExp(`\\b(${words.join('|')})`, 'i') }),
-);
+// Longest phrases first, so "when should i stop" is taken whole.
+const SECTIONS = Object.entries(SECTION_ALIASES).map(([id, phrases]) => ({
+  id,
+  pattern: new RegExp(`\\b(${[...phrases].sort((a, b) => b.length - a.length).join('|')})\\b`, 'g'),
+}));
 
-/** The guide sections a question asks for. Health and safety questions ask for Precautions. */
-export function matchSections(text: string): string[] {
-  // A phone keyboard types a curly apostrophe.
-  const plain = text.replace(/’/g, "'");
-  return SECTIONS.filter(({ pattern }) => pattern.test(plain)).map(({ id }) => id);
+/**
+ * The guide sections a question asks for, and the question's words left over. A phrase counted for
+ * one section is not counted again, so "makes me anxious" asks only for Precautions.
+ */
+export function matchSections(text: string): { sections: string[]; rest: string } {
+  // "can't" and "light-headed" are written "cant" and "light headed" in the aliases.
+  let rest = text.toLowerCase().replace(/['’]/g, '').replace(/-/g, ' ');
+  const sections: string[] = [];
+  for (const { id, pattern } of SECTIONS) {
+    const left = rest.replace(pattern, ' ');
+    if (left !== rest) sections.push(id);
+    rest = left;
+  }
+  return { sections, rest };
 }
 
 /**
@@ -114,10 +125,14 @@ export function retrieve(question: string, topic: Topic): Topic & { info: string
   const intended = matchIntention(question);
 
   // "Any tips?" is about the exercise named, else the one being discussed, else the intention.
-  const sections = matchSections(question);
-  if (sections.length) {
+  const { sections, rest } = matchSections(question);
+  // "I cant sleep" or "what helps if Im stressed" asks which exercise, not for "Try this when".
+  const choosing = sections.join() === 'when' && !named.length && intended.length && !REFERS_BACK.test(question);
+  if (sections.length && !choosing) {
+    // "I keep losing focus" asks for tips on this exercise, not for the one meant for focus.
+    const meant = matchIntention(rest);
     const list = named.length ? named
-      : focus.length && (REFERS_BACK.test(question) || !intended.length) ? focus : intended;
+      : focus.length && (REFERS_BACK.test(question) || !meant.length) ? focus : meant;
     if (list.length) {
       return { info: list.map((e) => exerciseInfo(e, sections)).join('\n\n'), focus: list, offered: false, question };
     }
