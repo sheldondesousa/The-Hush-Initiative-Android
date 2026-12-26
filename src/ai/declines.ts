@@ -70,18 +70,27 @@ export const DECLINES: Record<Decline, { instruction: string; fallback: string; 
 };
 
 // Sent with an exercise's precautions and the question, so the model can pick the ones that matter.
-const HEALTH_WITH_PRECAUTIONS = 'The question includes a request for medical advice. Decline to provide medical guidance. First tell them to ask a doctor about their question, with no conditions attached. Then state only the precautions below that relate to the question. If none relate, add nothing. Do not suggest stopping or replacing any medication.';
+const HEALTH_WITH_PRECAUTIONS = 'The question asks for medical advice. Do not answer it. State the precautions below and nothing else. Start with the first precaution. Do not introduce yourself, say what you can or cannot do, or tell them to see a doctor: the app adds that.';
+
+/** Added by the app after the precautions, so it is always there and always last. */
+export const SEE_DOCTOR = 'Speak with your doctor for a more accurate assessment.';
+
+// A sentence about Hush itself, or a referral the app is about to make anyway.
+const NOT_A_PRECAUTION = /^(?:I(?: am|['’]m)? (?:Hush|a |cannot|can only|not able|unable)|(?:please )?(?:speak|talk|consult|ask)(?: with| to)? (?:your |a )?doctor[^,]*$)/i;
 
 /** What the model is sent for a decline. `precautions` is empty when no exercise is involved, and then the question is not sent. */
 export const declineRequest = (kind: Decline, precautions: string, question: string) =>
   kind === 'health' && precautions ? `${HEALTH_WITH_PRECAUTIONS}\n\n${precautions}\n\nQuestion: ${question}` : DECLINES[kind].instruction;
 
 /**
- * The reply to show: the model's, unless it left something out or quoted a number. Precautions
- * have times and counts in them, so for those only a phone number is refused.
+ * The reply to show: the model's, unless it left something out or quoted a number. For a medical
+ * question about an exercise, the model states the precautions and the app adds the referral.
  */
 export function declineReply(kind: Decline, reply: string, precautions = '') {
   const { fallback, says } = DECLINES[kind];
-  const number = precautions ? /\b(?:\d{3,}|\d{3} \d{3,})\b/ : /\d/;
-  return says.every((pattern) => pattern.test(reply)) && !number.test(reply) ? reply.trim() : fallback;
+  if (kind === 'health' && precautions) {
+    const stated = reply.trim().split(/(?<=[.!?])\s+/).filter((sentence) => !NOT_A_PRECAUTION.test(sentence)).join(' ');
+    return stated && !/\b\d{3,}\b/.test(stated) ? `${stated}\n\n${SEE_DOCTOR}` : fallback;
+  }
+  return says.every((pattern) => pattern.test(reply)) && !/\d/.test(reply) ? reply.trim() : fallback;
 }
