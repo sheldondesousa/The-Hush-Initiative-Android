@@ -835,7 +835,7 @@ function buildFlowPaths(phases: DetailPhase[]) {
   phases.forEach((phase, index) => {
     const startLevel = level;
     if (phase.toLevel !== undefined) level = phase.toLevel;
-    else if (phase.label === 'MAX' || phase.label.startsWith('INHALE')) level = 1;
+    else if (phase.label === 'TOP UP' || phase.label.startsWith('INHALE')) level = 1;
     else if (phase.label.startsWith('EXHALE')) level = 0;
     const width = (phase.seconds / total) * 1000;
     const x2 = x + width;
@@ -1092,7 +1092,7 @@ function ExercisePreviewGraphic({
     const ly = cy + labelRadius * Math.sin(mid);
     const anchor = lx < cx - 4 ? 'end' as const : lx > cx + 4 ? 'start' as const : 'middle' as const;
     const textX = anchor === 'end' ? lx - 5 : anchor === 'start' ? lx + 5 : lx;
-    const dotRadius = config.preview === 'sigh' && phase.label === 'MAX' ? (55 + radius) / 2 : radius;
+    const dotRadius = config.preview === 'sigh' && phase.label === 'TOP UP' ? (55 + radius) / 2 : radius;
     return {
       phase,
       d: `M${x1},${y1} A${radius},${radius} 0 ${sweep > Math.PI ? 1 : 0},1 ${x2},${y2}`,
