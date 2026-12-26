@@ -148,6 +148,13 @@ export function retrieve(question: string, topic: Topic): Topic & { info: string
   const about = (list: Exercise[], offered: Offer | false = false, asked = question) =>
     ({ info: join(list, overview), focus: list, offered, question: asked });
 
+  // Someone in crisis gets the app's own words and nothing from the model, which has quoted
+  // phone numbers from memory.
+  const crisis = ALIAS_GROUPS[0];
+  if (matchSections(question).notice === crisis.message) {
+    return { info: '', focus, offered: false, question, notice: crisis.message };
+  }
+
   const named = matchExercises(question);
   const intended = matchIntention(question);
 

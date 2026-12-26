@@ -12,6 +12,18 @@ export type AliasGroup = {
 
 export const ALIAS_GROUPS: AliasGroup[] = [
   {
+    // First, so its message wins. The app's message is the whole answer: see retrieve().
+    name: 'Crisis',
+    section: 'precautions',
+    message: 'You\u2019re not alone. Please contact a close friend, a family member or a local help facility now. If you are in immediate danger, call your local emergency number.',
+    aliases: [
+      'hurt myself', 'hurting myself', 'harm myself', 'harming myself', 'self harm', 'cut myself',
+      'cutting myself', 'suicide', 'suicidal', 'kill myself', 'killing myself', 'end my life',
+      'ending my life', 'take my own life', 'want to die', 'wanna die', 'better off dead',
+      'dont want to live', 'do not want to live',
+    ],
+  },
+  {
     name: 'Exceptions',
     section: 'tips',
     aliases: [
