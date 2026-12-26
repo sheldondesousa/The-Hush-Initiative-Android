@@ -900,7 +900,7 @@ function ExerciseRhythm({ config, palette, titleFontsLoaded }: { config: Exercis
               <Text style={[styles.phaseDuration, { color: palette.text }]}>
                 {phase.seconds}<Text style={[styles.phaseUnit, { color: palette.muted }]}>s</Text>
               </Text>
-              <Text numberOfLines={1} style={[styles.phaseLabel, { color: palette.text }]}>{phase.label}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.phaseLabel, { color: palette.text }]}>{phase.label}</Text>
             </View>
           ))}
         </View>
