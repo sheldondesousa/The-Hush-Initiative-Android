@@ -4,16 +4,28 @@ import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInpu
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 
-import { buildSystemPrompt, matchExercises } from '../ai/context';
-import { ask, hasDownloadedModel, isModelLoaded, loadModel } from '../ai/engine';
+import { hasDownloadedModel, isModelLoaded, loadModel } from '../ai/engine';
+import { createChat, type Timing } from '../ai/session';
 import { createSpeaker, listen, type Speaker } from '../ai/voice';
-import type { Exercise } from '../data';
 
 type ChatPalette = {
   bg: string; surface: string; text: string; muted: string; accent: string; border: string;
 };
-type Message = { from: 'you' | 'hush'; text: string };
+type Message = { from: 'you' | 'hush'; text: string; timing?: Timing };
 type Status = 'checking' | 'setup' | 'loading' | 'ready';
+
+// Only a test build, made with EXPO_PUBLIC_HUSH_EVALS=1, carries the eval suite and its button.
+const EvalPanel = process.env.EXPO_PUBLIC_HUSH_EVALS === '1'
+  ? (require('./EvalPanel') as typeof import('./EvalPanel')).EvalPanel
+  : null;
+
+function describe({ wait, first, summary }: Timing) {
+  return [
+    wait === undefined ? '' : `waited for summary ${wait.toFixed(1)} s`,
+    first === undefined ? '' : `first word ${first.toFixed(1)} s`,
+    summary === undefined ? '' : `summary ${summary.toFixed(1)} s`,
+  ].filter(Boolean).join(' · ');
+}
 
 const STARTERS = ['Which exercise helps me sleep?', 'How do I do Box Breathing?', 'Which should I try for stress?'];
 
@@ -30,8 +42,7 @@ export function AiChatScreen({ palette, isDark, onBack, titleFont }: {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
   const [answering, setAnswering] = useState(false);
-  const focus = useRef<Exercise[]>([]);
-  const previous = useRef<{ question: string; answer: string } | undefined>(undefined);
+  const chat = useRef(createChat());
   const mounted = useRef(true);
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState<number | null>(null);
@@ -123,6 +134,13 @@ export function AiChatScreen({ palette, isDark, onBack, titleFont }: {
     }
   };
 
+  const addTiming = (index: number, timing: Timing) => {
+    console.log(`Hush AI: ${describe(timing)}.`);
+    if (mounted.current) {
+      setMessages((list) => list.map((message, i) => (i === index ? { ...message, timing: { ...message.timing, ...timing } } : message)));
+    }
+  };
+
   const send = async (value: string) => {
     const question = value.trim();
     if (!question || answering) return;
@@ -138,20 +156,24 @@ export function AiChatScreen({ palette, isDark, onBack, titleFont }: {
     const reader = readAloud ? startReading(answerIndex) : null;
     const show = (text: string) => {
       reader?.push(text);
-      if (mounted.current) setMessages((list) => [...list.slice(0, -1), { from: 'hush', text }]);
+      if (mounted.current) setMessages((list) => [...list.slice(0, -1), { ...list[list.length - 1], text }]);
     };
-    // A follow-up such as "is it safe?" keeps the exercise from the last question.
-    const named = matchExercises(question);
-    if (named.length) focus.current = named;
+    // Kept so a health message stays on screen and is read even if the model then fails.
+    let shown = '';
     try {
-      const answer = await ask(buildSystemPrompt(focus.current, previous.current), question, show);
-      show(answer.trim());
-      previous.current = { question, answer: answer.trim() };
-      reader?.finish(answer.trim());
+      const { text } = await chat.current.send(question, {
+        onText: (value) => {
+          shown = value;
+          show(value);
+        },
+        onTiming: (timing) => addTiming(answerIndex, timing),
+      });
+      show(text);
+      reader?.finish(text);
     } catch (e) {
       reader?.stop();
       if (!mounted.current) return;
-      setMessages((list) => list.slice(0, -1));
+      if (!shown) setMessages((list) => list.slice(0, -1));
       setError(e instanceof Error ? e.message : 'Hush could not answer.');
     } finally {
       if (mounted.current) setAnswering(false);
@@ -194,6 +216,7 @@ export function AiChatScreen({ palette, isDark, onBack, titleFont }: {
                       <Text style={[styles.chipText, { color: palette.accent }]}>{starter}</Text>
                     </Pressable>
                   ))}
+                  {EvalPanel && <EvalPanel color={palette.accent} muted={palette.muted} />}
                 </View>
               )}
               {messages.map((message, index) => (
@@ -209,6 +232,7 @@ export function AiChatScreen({ palette, isDark, onBack, titleFont }: {
                   <Text selectable style={[styles.bubbleText, { color: message.from === 'you' ? palette.bg : palette.text }]}>
                     {message.text || 'Thinking…'}
                   </Text>
+                  {message.timing && <Text style={[styles.timing, { color: palette.muted }]}>{describe(message.timing)}</Text>}
                   {message.from === 'hush' && message.text && (speaking === index || !(answering && index === messages.length - 1)) ? (
                     <Pressable
                       onPress={() => (speaking === index ? hush() : startReading(index)?.finish(message.text))}
@@ -300,6 +324,7 @@ function MicIcon({ color }: { color: string }) {
 
 const styles = StyleSheet.create({
   listen: { alignSelf: 'flex-start', marginTop: 10, minHeight: 40, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 20, borderWidth: 1 },
+  timing: { fontSize: 11, marginTop: 6 },
   listenText: { fontSize: 13, fontWeight: '600' },
   fill: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1 },

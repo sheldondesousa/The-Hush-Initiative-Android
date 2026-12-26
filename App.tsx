@@ -780,7 +780,7 @@ function ExerciseInfoScreen({
       </ScrollView>
       <View style={[styles.beginDock, { backgroundColor: palette.bg, borderTopColor: palette.border }]}>
         <Pressable onPress={() => onBegin(configuredExercise ?? item)} style={[styles.primaryButton, { backgroundColor: accent }]}>
-          <Text style={[styles.primaryButtonText, { color: palette.bg }]}>Begin practice</Text>
+          <Text style={[styles.primaryButtonText, { color: palette.bg }]}>Start</Text>
         </Pressable>
       </View>
       {exerciseItem && personalization && (
@@ -835,7 +835,7 @@ function buildFlowPaths(phases: DetailPhase[]) {
   phases.forEach((phase, index) => {
     const startLevel = level;
     if (phase.toLevel !== undefined) level = phase.toLevel;
-    else if (phase.label === 'MAX' || phase.label.startsWith('INHALE')) level = 1;
+    else if (phase.label === 'TOP UP' || phase.label.startsWith('INHALE')) level = 1;
     else if (phase.label.startsWith('EXHALE')) level = 0;
     const width = (phase.seconds / total) * 1000;
     const x2 = x + width;
@@ -903,7 +903,7 @@ function ExerciseRhythm({ config, palette, titleFontsLoaded }: { config: Exercis
               <Text style={[styles.phaseDuration, { color: palette.text }]}>
                 {phase.seconds}<Text style={[styles.phaseUnit, { color: palette.muted }]}>s</Text>
               </Text>
-              <Text style={[styles.phaseLabel, { color: palette.text }]}>{phase.label}</Text>
+              <Text style={[styles.phaseLabel, phase.label === 'TOP UP' && styles.phaseLabelStacked, { color: palette.text }]}>{phase.label}</Text>
             </View>
           ))}
         </View>
@@ -1092,7 +1092,7 @@ function ExercisePreviewGraphic({
     const ly = cy + labelRadius * Math.sin(mid);
     const anchor = lx < cx - 4 ? 'end' as const : lx > cx + 4 ? 'start' as const : 'middle' as const;
     const textX = anchor === 'end' ? lx - 5 : anchor === 'start' ? lx + 5 : lx;
-    const dotRadius = config.preview === 'sigh' && phase.label === 'MAX' ? (55 + radius) / 2 : radius;
+    const dotRadius = config.preview === 'sigh' && phase.label === 'TOP UP' ? (55 + radius) / 2 : radius;
     return {
       phase,
       d: `M${x1},${y1} A${radius},${radius} 0 ${sweep > Math.PI ? 1 : 0},1 ${x2},${y2}`,
@@ -2103,7 +2103,9 @@ const styles = StyleSheet.create({
   phaseColumn: { flex: 1, alignItems: 'center' },
   phaseDuration: { fontSize: 16, fontWeight: '500' },
   phaseUnit: { fontSize: 13, fontWeight: '400' },
-  phaseLabel: { marginTop: 4, fontSize: 12, letterSpacing: 0.65 },
+  phaseLabel: { marginTop: 4, fontSize: 12, letterSpacing: 0.65, textAlign: 'center' },
+  // Two lines, centred on the 1s column, which is narrower than the word "TOP" on some phones.
+  phaseLabelStacked: { width: 40 },
   boxPreviewCard: { borderWidth: 0.5, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 8, overflow: 'hidden' },
   previewFlowLabel: { fontSize: 14, lineHeight: 20, marginBottom: 12 },
   guideBox: { borderWidth: 0.5, borderRadius: 16, overflow: 'hidden' },

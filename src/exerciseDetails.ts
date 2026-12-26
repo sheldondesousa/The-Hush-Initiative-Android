@@ -139,7 +139,7 @@ export const exerciseDetails: Record<string, ExerciseDetailConfig> = {
     summary: 'The physiological sigh is a science-backed breathing technique featuring a double inhale (1 long, 1 short) followed by a long, slow exhale. It is designed to rapidly offload carbon dioxide and trigger the parasympathetic nervous system for stress relief.\n\nSuggested: Total INHALE of 4 seconds (approx)',
     phases: [
       { label: 'INHALE', seconds: 3, toLevel: 0.5 },
-      { label: 'MAX', seconds: 1, toLevel: 1, spike: true },
+      { label: 'TOP UP', seconds: 1, toLevel: 1, spike: true },
       { label: 'EXHALE', seconds: 8 },
     ],
     flow: 'Expand-Collapse',

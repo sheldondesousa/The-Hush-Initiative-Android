@@ -107,7 +107,7 @@ export const exercises: Exercise[] = [
     description: 'A double inhale followed by a long exhale is a fast, practical stress interrupt.',
     phases: [
       { label: 'Inhale', seconds: 3 },
-      { label: 'Max', seconds: 1 },
+      { label: 'Top up', seconds: 1 },
       { label: 'Exhale', seconds: 8 },
     ],
     cycles: 3,
