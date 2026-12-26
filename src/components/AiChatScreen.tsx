@@ -135,21 +135,30 @@ export function AiChatScreen({ palette, isDark, onBack, titleFont }: {
     setMessages((list) => [...list, { from: 'you', text: question }, { from: 'hush', text: '' }]);
     const answerIndex = messages.length + 1;
     const reader = readAloud ? startReading(answerIndex) : null;
-    const show = (text: string) => {
+    const retrieved = retrieve(question, topic.current);
+    topic.current = { focus: retrieved.focus, offered: retrieved.offered };
+    // A health message comes from the app itself, so it shows at once and does not depend on the model.
+    const notice = retrieved.notice ? `${retrieved.notice}\n\n` : '';
+    const show = (reply: string) => {
+      const text = `${notice}${reply}`.trim();
       reader?.push(text);
       if (mounted.current) setMessages((list) => [...list.slice(0, -1), { from: 'hush', text }]);
     };
-    const retrieved = retrieve(question, topic.current);
-    topic.current = { focus: retrieved.focus, offered: retrieved.offered };
     try {
+      if (notice) show('');
+      // With a message and no exercise to give precautions for, the message is the whole answer.
+      if (notice && !retrieved.info) {
+        reader?.finish(notice.trim());
+        return;
+      }
       const answer = await ask(buildSystemPrompt(previous.current), buildUserMessage(retrieved.info, retrieved.question), show);
       show(answer.trim());
       previous.current = { question, answer: answer.trim() };
-      reader?.finish(answer.trim());
+      reader?.finish(`${notice}${answer.trim()}`.trim());
     } catch (e) {
       reader?.stop();
       if (!mounted.current) return;
-      setMessages((list) => list.slice(0, -1));
+      if (!notice) setMessages((list) => list.slice(0, -1));
       setError(e instanceof Error ? e.message : 'Hush could not answer.');
     } finally {
       if (mounted.current) setAnswering(false);

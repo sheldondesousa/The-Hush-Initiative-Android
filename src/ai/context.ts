@@ -1,6 +1,6 @@
 import { exercises, type Exercise } from '../data';
 import { exerciseDetails } from '../exerciseDetails';
-import { SECTION_ALIASES } from './aliases';
+import { ALIAS_GROUPS } from './aliases';
 
 const ALIASES: Record<string, RegExp> = {
   box: /\bbox\b|square breath/i,
@@ -55,25 +55,29 @@ const SAYS_YES = /^\s*(yes|yeah|yep|yup|sure|ok|okay|please|go on|go ahead|tell 
 const SAYS_NO = /^\s*(no|nope|nah|not (now|really)|i'?m (good|fine))\b/i;
 
 // Longest phrases first, so "when should i stop" is taken whole.
-const SECTIONS = Object.entries(SECTION_ALIASES).map(([id, phrases]) => ({
-  id,
-  pattern: new RegExp(`\\b(${[...phrases].sort((a, b) => b.length - a.length).join('|')})\\b`, 'g'),
+const GROUPS = ALIAS_GROUPS.map((group) => ({
+  ...group,
+  pattern: new RegExp(`\\b(${[...group.aliases].sort((a, b) => b.length - a.length).join('|')})\\b`, 'g'),
 }));
 
 /**
- * The guide sections a question asks for, and the question's words left over. A phrase counted for
- * one section is not counted again, so "makes me anxious" asks only for Precautions.
+ * The guide sections a question asks for, the message of the most serious group it falls in, and
+ * the question's words left over. A phrase counted for one group is not counted again.
  */
-export function matchSections(text: string): { sections: string[]; rest: string } {
+export function matchSections(text: string): { sections: string[]; notice?: string; rest: string } {
   // "can't" and "light-headed" are written "cant" and "light headed" in the aliases.
   let rest = text.toLowerCase().replace(/['’]/g, '').replace(/-/g, ' ');
-  const sections: string[] = [];
-  for (const { id, pattern } of SECTIONS) {
+  const sections = new Set<string>();
+  let notice: string | undefined;
+  for (const { section, message, pattern } of GROUPS) {
     const left = rest.replace(pattern, ' ');
-    if (left !== rest) sections.push(id);
+    if (left !== rest) {
+      sections.add(section);
+      notice ??= message;
+    }
     rest = left;
   }
-  return { sections, rest };
+  return { sections: [...sections], notice, rest };
 }
 
 /**
@@ -116,7 +120,7 @@ export type Topic = { focus: Exercise[]; offered: boolean };
  * last asked about; the essentials of those meant for the intention it mentions; the list, for a
  * general question; otherwise the exercises last asked about.
  */
-export function retrieve(question: string, topic: Topic): Topic & { info: string; question: string } {
+export function retrieve(question: string, topic: Topic): Topic & { info: string; question: string; notice?: string } {
   const { focus } = topic;
   const full = (list: Exercise[], asked = question) =>
     ({ info: list.map((e) => exerciseInfo(e)).join('\n\n'), focus: list, offered: false, question: asked });
@@ -125,16 +129,18 @@ export function retrieve(question: string, topic: Topic): Topic & { info: string
   const intended = matchIntention(question);
 
   // "Any tips?" is about the exercise named, else the one being discussed, else the intention.
-  const { sections, rest } = matchSections(question);
+  const { sections, notice, rest } = matchSections(question);
   // "I cant sleep" or "what helps if Im stressed" asks which exercise, not for "Try this when".
   const choosing = sections.join() === 'when' && !named.length && intended.length && !REFERS_BACK.test(question);
   if (sections.length && !choosing) {
     // "I keep losing focus" asks for tips on this exercise, not for the one meant for focus.
     const meant = matchIntention(rest);
     const list = named.length ? named
-      : focus.length && (REFERS_BACK.test(question) || !meant.length) ? focus : meant;
-    if (list.length) {
-      return { info: list.map((e) => exerciseInfo(e, sections)).join('\n\n'), focus: list, offered: false, question };
+      // Someone reporting a symptom or condition is not asking for another exercise.
+      : focus.length && (notice || REFERS_BACK.test(question) || !meant.length) ? focus
+      : notice ? [] : meant;
+    if (list.length || notice) {
+      return { info: list.map((e) => exerciseInfo(e, sections)).join('\n\n'), focus: list.length ? list : focus, offered: false, question, notice };
     }
   }
 
