@@ -53,7 +53,7 @@ export function createChat() {
           onTiming?.({ wait: since(asked) });
         }
         // Not shown as it arrives: it is checked whole. A failed request gets the fallback.
-        const worded = await ask(SYSTEM_PROMPT, declineRequest(decline, retrieved.info), () => {}, 'decline').catch(() => '');
+        const worded = await ask(SYSTEM_PROMPT, declineRequest(decline, retrieved.info, question), () => {}, 'decline').catch(() => '');
         const text = declineReply(decline, worded, retrieved.info);
         onTiming?.({ first: since(asked) });
         onText?.(text);
