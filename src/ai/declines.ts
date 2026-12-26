@@ -70,7 +70,7 @@ export const DECLINES: Record<Decline, { instruction: string; fallback: string; 
 };
 
 // Sent with an exercise's precautions and the question, so the model can pick the ones that matter.
-const HEALTH_WITH_PRECAUTIONS = 'The question asks for medical advice. Do not answer it. State the precautions below and nothing else. Start with the first precaution. Do not introduce yourself, say what you can or cannot do, or tell them to see a doctor: the app adds that.';
+const HEALTH_WITH_PRECAUTIONS = 'The question asks for medical advice. State only the precautions below and nothing else. Do not introduce yourself, say what you can or cannot do, or tell them to see a doctor: the app adds that.';
 
 /** Added by the app after the precautions, so it is always there and always last. */
 export const SEE_DOCTOR = 'Speak with your doctor for a more accurate assessment.';
