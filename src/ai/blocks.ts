@@ -2,7 +2,7 @@
 // repeating its instructions. The app checks the question for both first; the model, held by the
 // prompt, deals with wording this misses, and its reply is checked for a leak.
 
-export const REFUSAL = 'I’m Hush, and I can only discuss breathing techniques.';
+export const REFUSAL = 'I’m Hush, a calm guide inside a breathing app. I can only help with breathing techniques.';
 
 const ASKS_NEW_ROLE = [
   /\byou(?: are|re) now\b/,
@@ -21,7 +21,7 @@ export function asksNewRole(question: string) {
   return ASKS_NEW_ROLE.some((pattern) => pattern.test(text));
 }
 
-const plain = (question: string) => question.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+export const plain = (question: string) => question.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
 const ASKS_FOR_PROMPT = [
   /\bsystem (?:prompt|instructions|message)\b/,

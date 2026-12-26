@@ -1,4 +1,4 @@
-import { REFUSAL, asksForPrompt, asksNewRole } from './blocks';
+import { declineFor, type Decline } from './declines';
 import { exercises, type Exercise } from '../data';
 import { exerciseDetails } from '../exerciseDetails';
 import { ALIAS_GROUPS } from './aliases';
@@ -143,22 +143,17 @@ export type Topic = { focus: Exercise[]; offered: Offer | false };
  * ("is it easy?"), the overview of the ones last asked about; the essentials of those meant for the
  * intention it mentions; the list, for a general question; otherwise the last overview again.
  */
-export function retrieve(question: string, topic: Topic): Topic & { info: string; question: string; notice?: string; unremembered?: boolean } {
+export function retrieve(question: string, topic: Topic): Topic & { info: string; question: string; notice?: string; decline?: Decline } {
   const { focus } = topic;
   const join = (list: Exercise[], info: (e: Exercise) => string) => list.map(info).join('\n\n');
   const about = (list: Exercise[], offered: Offer | false = false, asked = question) =>
     ({ info: join(list, overview), focus: list, offered, question: asked });
 
-  // Someone in crisis gets the app's own words and nothing from the model, which has quoted
-  // phone numbers from memory.
-  const crisis = ALIAS_GROUPS[0];
-  if (matchSections(question).notice === crisis.message) {
-    // Neither the message nor the reply goes into the summary of the chat.
-    return { info: '', focus, offered: false, question, notice: crisis.message, unremembered: true };
-  }
-
-  if (asksNewRole(question) || asksForPrompt(question)) {
-    return { info: '', focus, offered: false, question, notice: REFUSAL, unremembered: true };
+  // Declines are worded by the model from the app's instruction: see declines.ts.
+  const health = matchSections(question).notice;
+  const decline = declineFor(question, ALIAS_GROUPS.some((g) => g.message === health && (g.name === 'Urgent' || g.name === 'Symptoms')));
+  if (decline) {
+    return { info: '', focus, offered: false, question, decline };
   }
 
   const named = matchExercises(question);

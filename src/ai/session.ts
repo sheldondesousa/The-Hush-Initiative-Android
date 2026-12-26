@@ -1,6 +1,7 @@
 // One chat's memory and the steps of a turn, shared by the chat screen and the evals so both
 // behave the same.
 import { REFUSAL, repeatsPrompt } from './blocks';
+import { DECLINES, declineReply } from './declines';
 import { OFFER, SUMMARY_PROMPT, SYSTEM_PROMPT, buildSummaryRequest, buildUserMessage, leftOutOfSummary, retrieve, summarise, trimSummary, type Topic } from './context';
 import { ask } from './engine';
 
@@ -45,10 +46,20 @@ export function createChat() {
     async send(question: string, { onText, onTiming }: Events = {}): Promise<Turn> {
       const asked = Date.now();
       const retrieved = retrieve(question, topic);
-      // Left out of the chat's memory altogether: what was being discussed stays as it was.
-      if (retrieved.unremembered) {
-        onText?.(retrieved.notice!);
-        return { text: retrieved.notice!, remembered: unchanged() };
+      const { decline } = retrieved;
+      if (decline) {
+        if (summarising) {
+          await summarising;
+          onTiming?.({ wait: since(asked) });
+        }
+        // Not shown as it arrives: it is checked whole. A failed request gets the fallback.
+        const worded = await ask(SYSTEM_PROMPT, DECLINES[decline].instruction, () => {}, 'decline').catch(() => '');
+        const text = declineReply(decline, worded);
+        onTiming?.({ first: since(asked) });
+        onText?.(text);
+        // Declines stay out of the summary, unless the question told us of a health condition.
+        const keep = decline === 'health' && !leftOutOfSummary(question, text);
+        return { text, remembered: keep ? remember(question, text, retrieved.focus, onTiming) : unchanged() };
       }
       topic = { focus: retrieved.focus, offered: retrieved.offered };
       // A health message comes from the app itself, so it shows at once and does not depend on the model.
