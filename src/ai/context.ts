@@ -1,5 +1,6 @@
 import { exercises, type Exercise } from '../data';
 import { exerciseDetails } from '../exerciseDetails';
+import { SECTION_ALIASES } from './aliases';
 
 const ALIASES: Record<string, RegExp> = {
   box: /\bbox\b|square breath/i,
@@ -53,16 +54,15 @@ const SAYS_YES = /^\s*(yes|yeah|yep|yup|sure|ok|okay|please|go on|go ahead|tell 
 
 const SAYS_NO = /^\s*(no|nope|nah|not (now|really)|i'?m (good|fine))\b/i;
 
-// Words that ask for one section of an exercise's guide. Health and safety ask for Precautions.
-const SECTIONS: Record<string, RegExp> = {
-  tips: /\btips?\b/i,
-  preparation: /prepar|get ready|set ?up|before (i )?(start|begin)/i,
-  when: /try this when|when (should|to|can|do|would)\b|best time/i,
-  precautions: /precaution|\bsafe|safety|\brisk|warning|side effect|health|dizz|light.?headed|pregnan|asthma|copd|blood pressure|heart (condition|disease|problem)|driv/i,
-};
+const SECTIONS = Object.entries(SECTION_ALIASES).map(
+  ([id, words]) => ({ id, pattern: new RegExp(`\\b(${words.join('|')})`, 'i') }),
+);
 
+/** The guide sections a question asks for. Health and safety questions ask for Precautions. */
 export function matchSections(text: string): string[] {
-  return Object.keys(SECTIONS).filter((id) => SECTIONS[id].test(text));
+  // A phone keyboard types a curly apostrophe.
+  const plain = text.replace(/’/g, "'");
+  return SECTIONS.filter(({ pattern }) => pattern.test(plain)).map(({ id }) => id);
 }
 
 /**
