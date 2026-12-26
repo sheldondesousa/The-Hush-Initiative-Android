@@ -3,18 +3,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 
+import { retest } from '../../evals/retest';
 import { evalCases } from '../../evals/suite';
 import { createChat, type Timing } from '../ai/session';
 
-// A build made to retry a few questions runs only those, three times each, and saves them apart
-// from a full run.
-const ONLY = process.env.EXPO_PUBLIC_HUSH_EVAL_ONLY?.split(',');
-const CASES = ONLY
-  ? [1, 2, 3].flatMap((round) => evalCases
-    .filter((item) => item.turns.some((turn) => ONLY.includes(turn.id)))
-    .map((item) => ({ turns: item.turns.map((turn) => ({ ...turn, id: `${turn.id} #${round}` })) })))
-  : evalCases;
-const KEY = ONLY ? `hush.eval-retry.${ONLY.join()}` : 'hush.eval-results.v1';
+// A retest build runs the short set instead, and saves it apart from a full run.
+const RETEST = process.env.EXPO_PUBLIC_HUSH_RETEST === '1';
+const CASES = RETEST ? retest.map(([id, q]) => ({ turns: [{ id, q }] })) : evalCases;
+const KEY = RETEST ? 'hush.retest-results.v1' : 'hush.eval-results.v1';
 type Result = { id: string; q: string; answer: string; memory?: string; error?: string } & Timing;
 
 export function EvalPanel({ color, muted }: { color: string; muted: string }) {
