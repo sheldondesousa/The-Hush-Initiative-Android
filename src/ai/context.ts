@@ -91,6 +91,8 @@ function overview(exercise: Exercise) {
   const when = detail?.guide.find((section) => section.id === 'when');
   return [
     `Exercise name: ${exercise.name}`,
+    `Intention: ${exercise.bestFor}`,
+    `Time: ${exercise.duration}`,
     `Summary: ${detail?.summary ?? exercise.description}`,
     `Rhythm: ${rhythm(exercise)}`,
     `Cycles: ${exercise.cycles}`,
