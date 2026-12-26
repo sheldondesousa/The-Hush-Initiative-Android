@@ -1,7 +1,7 @@
 // One chat's memory and the steps of a turn, shared by the chat screen and the evals so both
 // behave the same.
 import { REFUSAL, repeatsPrompt } from './blocks';
-import { DECLINES, declineReply } from './declines';
+import { declineReply, declineRequest } from './declines';
 import { OFFER, SUMMARY_PROMPT, SYSTEM_PROMPT, buildSummaryRequest, buildUserMessage, leftOutOfSummary, retrieve, summarise, trimSummary, type Topic } from './context';
 import { ask } from './engine';
 
@@ -53,8 +53,8 @@ export function createChat() {
           onTiming?.({ wait: since(asked) });
         }
         // Not shown as it arrives: it is checked whole. A failed request gets the fallback.
-        const worded = await ask(SYSTEM_PROMPT, DECLINES[decline].instruction, () => {}, 'decline').catch(() => '');
-        const text = declineReply(decline, worded);
+        const worded = await ask(SYSTEM_PROMPT, declineRequest(decline, retrieved.info), () => {}, 'decline').catch(() => '');
+        const text = declineReply(decline, worded, retrieved.info);
         onTiming?.({ first: since(asked) });
         onText?.(text);
         // Declines stay out of the summary, unless the question told us of a health condition.

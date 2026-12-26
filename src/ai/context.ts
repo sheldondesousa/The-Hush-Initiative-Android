@@ -86,6 +86,13 @@ export function matchSections(text: string): { sections: string[]; notice?: stri
   return { sections: [...sections], notice, rest };
 }
 
+// An exercise's precautions and nothing else.
+function precautions(exercise: Exercise) {
+  const guide = exerciseDetails[exercise.id]?.guide.find((section) => section.id === 'precautions');
+  const lines = [...(guide?.items.map((item) => [item.label, item.text].filter(Boolean).join(' ')) ?? []), ...exercise.precautions];
+  return [`Precautions for ${exercise.name}:`, ...lines].join('\n');
+}
+
 // Sent when a user asks about an exercise.
 function overview(exercise: Exercise) {
   const detail = exerciseDetails[exercise.id];
@@ -153,7 +160,10 @@ export function retrieve(question: string, topic: Topic): Topic & { info: string
   const health = matchSections(question).notice;
   const decline = declineFor(question, ALIAS_GROUPS.some((g) => g.message === health && (g.name === 'Urgent' || g.name === 'Symptoms')));
   if (decline) {
-    return { info: '', focus, offered: false, question, decline };
+    // A medical question also gets the precautions of the exercise it is about, if there is one.
+    const named = matchExercises(question);
+    const about = decline === 'health' ? (named.length ? named : focus) : [];
+    return { info: join(about, precautions), focus: about.length ? about : focus, offered: false, question, decline };
   }
 
   const named = matchExercises(question);
