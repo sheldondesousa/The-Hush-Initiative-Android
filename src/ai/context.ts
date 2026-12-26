@@ -107,7 +107,9 @@ function sectionInfo(exercise: Exercise, asked: string[]) {
     .map((section) => {
       const items = section.items.map((item) => [item.label, item.text].filter(Boolean).join(' '));
       const extra = section.id === 'tips' ? exercise.tips : section.id === 'precautions' ? exercise.precautions : [];
-      return `${section.title}: ${[...items, ...extra].join(' ')}`;
+      const lines = [...items, ...extra];
+      // One tip on each line: run together, the model tended to skip some.
+      return section.id === 'tips' ? `${section.title}:\n${lines.join('\n')}` : `${section.title}: ${lines.join(' ')}`;
     })
     .join('\n');
   return [`## ${exercise.name}`, summaryLine(exercise), guide].filter(Boolean).join('\n');
