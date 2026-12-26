@@ -51,6 +51,8 @@ const OFFER_MORE = 'Give the exercise name, intention, time, cycles and rhythm, 
 
 const SAYS_YES = /^\s*(yes|yeah|yep|yup|sure|ok|okay|please|go on|go ahead|tell me more|more)\b/i;
 
+const SAYS_NO = /^\s*(no|nope|nah|not (now|really)|i'?m (good|fine))\b/i;
+
 function fullInfo(exercise: Exercise) {
   const detail = exerciseDetails[exercise.id];
   const guide = detail?.guide
@@ -89,6 +91,8 @@ export function retrieve(question: string, topic: Topic): Topic & { info: string
   if (topic.offered && SAYS_YES.test(question)) {
     return full(focus, `Yes, tell me more about ${focus.map((e) => e.name).join(' and ')}.`);
   }
+  // Declining the offer sends nothing more.
+  if (topic.offered && SAYS_NO.test(question)) return { info: '', focus, offered: false, question };
   if (focus.length && REFERS_BACK.test(question)) return full(focus);
   const intended = matchIntention(question);
   if (intended.length) {
