@@ -1,6 +1,6 @@
 # The Hush Initiative (Android): Product Requirements
 
-Last updated: 25 December 2026
+Last updated: 26 December 2026
 
 ## Product
 
@@ -25,42 +25,93 @@ the phone.
 
 | # | Requirement | Status |
 |---|---|---|
-| 1 | An **AI** button beside "Just Breathe" opens the chat. Other screens are unchanged. | Done |
+| 1 | An **AI** button beside "Just Breathe" opens the chat. | Done |
 | 2 | Gemma 4 E2B runs on the phone; the model (2.58 GB, no account needed) downloads once. | Done |
 | 3 | Typed questions, with starter questions. | Done |
 | 4 | Spoken questions; the words appear in the text box to check before sending. | Done |
 | 5 | Answers to spoken questions are read aloud, sentence by sentence; every answer has Listen/Stop. | Done |
-| 6 | Answers come only from the app's exercise information. | Partial (see gaps) |
-| 7 | Health and safety questions always include the relevant precaution. | Partial (see gaps) |
+| 6 | Exercise answers come only from the app's information. | Partial (see gaps) |
+| 7 | Health and safety questions get the relevant precaution or a referral. | Partial (see gaps) |
+| 8 | Harm, medical, abuse, sexual, prompt and role-change requests are turned down. | Done for recognised wording |
+| 9 | A chat remembers earlier turns. | Partial (see gaps) |
 
 ### How it works
 
 - Engine: LiteRT-LM 0.20.1 through `react-native-litert-lm`, GPU with CPU fallback, 8192-token
   context, replies capped at 256 tokens.
-- Prompt: a list of all eight breathing exercises, plus the full guide for up to two exercises named
-  in the question, plus the previous question and answer (`src/ai/context.ts`).
+- Every question starts a fresh model conversation, so the system prompt and guardrails are sent
+  each time.
 - Voice: the phone's speech recognition (English, US) and text-to-speech.
+
+**Information for answers** (`src/ai/context.ts`, `src/ai/aliases.ts`). The app picks what to send:
+
+| The user | The app sends |
+|---|---|
+| Asks about an exercise | Its overview, then offers "Would you like to know more?" |
+| Says yes to the offer | Preparation, tips and precautions |
+| Asks for tips, preparation, when to use it or precautions | Those sections |
+| Asks what helps with something, such as sleep | The essentials of the matching exercises |
+| States something about an exercise | Its whole guide, to check the claim against |
+
+Replies are plain sentences under 110 words. False claims are corrected with wording such as "Not
+quite".
+
+**Declines** (`src/ai/declines.ts`, `src/ai/blocks.ts`). The app recognises these by their wording,
+before anything reaches the model.
+
+| Request | Handling |
+|---|---|
+| Harm or self-harm | The model refers the user to a friend, family member, social services or local help, and emergency services |
+| Abuse, sex, prompt or role change | The model says who Hush is and what it supports |
+| Medical advice | The app replies with a doctor referral. A precaution is added only if it matches the question, and the referral is dropped if the precaution already names a doctor |
+| Urgent or uncomfortable symptoms, health conditions | The app shows a fixed health message, with precautions where relevant |
+
+For the model-worded declines, the model does not see the question, and a fixed message replaces a
+reply that misses the essentials. A reply that repeats the system prompt is replaced. Wording the app
+does not recognise is left to the guardrails in the prompt.
+
+**Memory.** After an answer the model rewrites a summary of the chat in up to 30 words, which goes
+with the next question. Declines and referrals are left out, except where the user mentions a health
+condition.
+
+## Testing
+
+Grades are by hand, from one run of each question on a phone.
+
+| Test | Result |
+|---|---|
+| Full suite, run 1 (125 questions) | 115/125 (92%) |
+| Full suite, run 2 (125 questions) | 118/125 (94%) |
+| Guardrail retest (20 questions) | 16/20, then 20/20 |
+| Medical retest (13 questions) | 13/13 |
+
+The full suite has not been rerun since declines moved into the app. The later tests cover
+guardrails only, so there is no newer overall score.
+
+Typical times in these tests: first words of an answer about 1.3 s, model-worded declines 3 to 5 s,
+app replies at once. The summary is written after the answer, in about 2 to 3 s.
 
 ### Known gaps
 
-- A question that names no exercise gets no tips or precautions, including safety questions.
-- Meditations and personalised timings are not sent to the model.
+- Recognition is by word lists, so unfamiliar wording or typos can get past it.
+- The content says both to use diaphragmatic breathing after meals and to wait 1 to 2 hours after a
+  heavy one, and Hush has repeated the first without the second.
+- The model can leave out items, including precautions, when a list is long.
+- It does not always correct a false claim.
+- The 30-word summary can drop a health condition after a few turns.
 - The instruction to use only app information cannot be enforced; the model may use general knowledge.
-
-### Not yet measured
-
-- Model load time and answer speed (logged under `Hush AI`).
-- Offline voice recognition.
+- Meditations and personalised timings are not sent to the model.
+- The urgent health message names 999, the UK emergency number.
 
 ## Summary of work
 
-Merged in [pull request 10](https://github.com/sheldondesousa/The-Hush-Initiative-Android/pull/10).
-
-- Added the AI button, chat screen, model download and loading, voice input and read-aloud.
-- Fixed model loading: the library's memory check was skipped and its engine raised from 0.19.1 to
-  0.20.1 (`scripts/patch-litert.js`), which the model requires.
-- Fixed a launch crash caused by code shrinking (keep rules in `app.json`).
-- Chat, voice and sentence-by-sentence reading were confirmed working on a phone.
+- [Pull request 10](https://github.com/sheldondesousa/The-Hush-Initiative-Android/pull/10): the AI
+  button, chat screen, model download, voice input and read-aloud.
+- [Pull request 12](https://github.com/sheldondesousa/The-Hush-Initiative-Android/pull/12): per-question
+  information, health messages, chat summary, guardrails, app-recognised declines and the test suite.
+  Also renamed "Begin practice" to "Start", and the physiological sigh's "Max" to "Top up".
+- [Pull request 13](https://github.com/sheldondesousa/The-Hush-Initiative-Android/pull/13): medical
+  questions answered by the app.
 
 ## Build notes
 
@@ -70,6 +121,7 @@ Merged in [pull request 10](https://github.com/sheldondesousa/The-Hush-Initiativ
 
 ## Next
 
-1. Send precautions with every question, and pick guides from needs such as "sleep" or "stress".
-2. Measure load and answer times.
-3. Decide whether chat should cover meditations.
+1. Rerun the full suite on the current build.
+2. Resolve the after-meals conflict in the exercise content.
+3. Keep health conditions separately from the summary.
+4. Record model load time and check offline voice recognition.
