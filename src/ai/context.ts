@@ -188,11 +188,28 @@ const clip = (text: string, max: number) => {
   return line.length <= max ? line : `${line.slice(0, max).replace(/\s+\S*$/, '')}...`;
 };
 
-/** The last turn in one line: what it was about, the question and the answer's first sentence. */
+/** Stands in until the model's summary is ready, or if it fails: the last turn in one line. */
 export function summarise(question: string, answer: string, focus: Exercise[]) {
   const about = focus.map((e) => e.name).join(' and ') || 'breathing exercises';
   const firstSentence = answer.match(/^[\s\S]*?[.!?](?=\s|$)/)?.[0] ?? answer;
   return `We are talking about ${about}: the user asked "${clip(question, 80)}" and you answered "${clip(firstSentence, 120)}"`;
+}
+
+/** The model rewrites the conversation so far after each answer. */
+export const SUMMARY_PROMPT = 'You keep a short memory of a chat about breathing exercises. In one line of under 30 words, starting "We are talking about", summarise the whole chat so far. Keep the exercises discussed and any health conditions or symptoms the user mentioned. Reply with that line only.';
+
+export function buildSummaryRequest(summary: string | undefined, question: string, answer: string) {
+  return [
+    summary ? `Summary so far: ${summary}` : '',
+    `User said: ${question}`,
+    `Hush answered: ${answer}`,
+  ].filter(Boolean).join('\n');
+}
+
+/** The model's line, held to 30 words. */
+export function trimSummary(text: string) {
+  const words = text.replace(/\s+/g, ' ').trim().split(' ');
+  return words.slice(0, 30).join(' ');
 }
 
 // The summary goes with the question, never into the system message: it holds the user's own

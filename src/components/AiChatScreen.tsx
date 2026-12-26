@@ -4,15 +4,29 @@ import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInpu
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 
-import { OFFER, SYSTEM_PROMPT, buildUserMessage, retrieve, summarise, type Topic } from '../ai/context';
+import {
+  OFFER, SUMMARY_PROMPT, SYSTEM_PROMPT, buildSummaryRequest, buildUserMessage, retrieve, summarise, trimSummary, type Topic,
+} from '../ai/context';
 import { ask, hasDownloadedModel, isModelLoaded, loadModel } from '../ai/engine';
 import { createSpeaker, listen, type Speaker } from '../ai/voice';
 
 type ChatPalette = {
   bg: string; surface: string; text: string; muted: string; accent: string; border: string;
 };
-type Message = { from: 'you' | 'hush'; text: string };
+/** Seconds, for testing speed. `wait` is the time spent finishing the previous summary. */
+type Timing = { wait?: number; first?: number; summary?: number };
+type Message = { from: 'you' | 'hush'; text: string; timing?: Timing };
 type Status = 'checking' | 'setup' | 'loading' | 'ready';
+
+const since = (start: number) => (Date.now() - start) / 1000;
+
+function describe({ wait, first, summary }: Timing) {
+  return [
+    wait === undefined ? '' : `waited for summary ${wait.toFixed(1)} s`,
+    first === undefined ? '' : `first word ${first.toFixed(1)} s`,
+    summary === undefined ? '' : `summary ${summary.toFixed(1)} s`,
+  ].filter(Boolean).join(' · ');
+}
 
 const STARTERS = ['Which exercise helps me sleep?', 'How do I do Box Breathing?', 'Which should I try for stress?'];
 
@@ -31,6 +45,8 @@ export function AiChatScreen({ palette, isDark, onBack, titleFont }: {
   const [answering, setAnswering] = useState(false);
   const topic = useRef<Topic>({ focus: [], offered: false });
   const summary = useRef<string | undefined>(undefined);
+  // The summary being written, so the next question can wait for it.
+  const summarising = useRef<Promise<void> | null>(null);
   const mounted = useRef(true);
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState<number | null>(null);
@@ -122,6 +138,30 @@ export function AiChatScreen({ palette, isDark, onBack, titleFont }: {
     }
   };
 
+  const addTiming = (index: number, timing: Timing) => {
+    console.log(`Hush AI: ${describe(timing)}.`);
+    if (mounted.current) {
+      setMessages((list) => list.map((message, i) => (i === index ? { ...message, timing: { ...message.timing, ...timing } } : message)));
+    }
+  };
+
+  /** Rewrites the memory of the chat once an answer is out; the next question waits for it. */
+  const remember = (index: number, question: string, answer: string, focus: Topic['focus']) => {
+    const before = summary.current;
+    summary.current = summarise(question, answer, focus);
+    const started = Date.now();
+    summarising.current = ask(SUMMARY_PROMPT, buildSummaryRequest(before, question, answer), () => {}, 'summary')
+      .then((text) => {
+        if (text.trim()) summary.current = trimSummary(text);
+        console.log(`Hush AI: summary is "${summary.current}"`);
+        addTiming(index, { summary: since(started) });
+      })
+      .catch(() => {})
+      .then(() => {
+        summarising.current = null;
+      });
+  };
+
   const send = async (value: string) => {
     const question = value.trim();
     if (!question || answering) return;
@@ -142,19 +182,34 @@ export function AiChatScreen({ palette, isDark, onBack, titleFont }: {
     const show = (reply: string) => {
       const text = `${notice}${reply}`.trim();
       reader?.push(text);
-      if (mounted.current) setMessages((list) => [...list.slice(0, -1), { from: 'hush', text }]);
+      if (mounted.current) setMessages((list) => [...list.slice(0, -1), { ...list[list.length - 1], text }]);
     };
+    const asked = Date.now();
     try {
       if (notice) show('');
       // With a message and no exercise to give precautions for, the message is the whole answer.
       if (notice && !retrieved.info) {
         reader?.finish(notice.trim());
+        // A condition mentioned here must still be remembered.
+        remember(answerIndex, question, notice.trim(), retrieved.focus);
         return;
       }
-      const answer = await ask(SYSTEM_PROMPT, buildUserMessage(retrieved.info, retrieved.question, summary.current), show);
+      if (summarising.current) {
+        await summarising.current;
+        addTiming(answerIndex, { wait: since(asked) });
+      }
+      let started = false;
+      const answer = await ask(SYSTEM_PROMPT, buildUserMessage(retrieved.info, retrieved.question, summary.current), (text) => {
+        if (!started && text) {
+          started = true;
+          // From the tap on Send, so it includes any wait for the summary.
+          addTiming(answerIndex, { first: since(asked) });
+        }
+        show(text);
+      });
       const offer = retrieved.offered ? `\n\n${OFFER}` : '';
       show(`${answer.trim()}${offer}`);
-      summary.current = summarise(question, answer.trim(), retrieved.focus);
+      remember(answerIndex, question, answer.trim(), retrieved.focus);
       reader?.finish(`${notice}${answer.trim()}${offer}`.trim());
     } catch (e) {
       reader?.stop();
@@ -217,6 +272,7 @@ export function AiChatScreen({ palette, isDark, onBack, titleFont }: {
                   <Text selectable style={[styles.bubbleText, { color: message.from === 'you' ? palette.bg : palette.text }]}>
                     {message.text || 'Thinking…'}
                   </Text>
+                  {message.timing && <Text style={[styles.timing, { color: palette.muted }]}>{describe(message.timing)}</Text>}
                   {message.from === 'hush' && message.text && (speaking === index || !(answering && index === messages.length - 1)) ? (
                     <Pressable
                       onPress={() => (speaking === index ? hush() : startReading(index)?.finish(message.text))}
@@ -308,6 +364,7 @@ function MicIcon({ color }: { color: string }) {
 
 const styles = StyleSheet.create({
   listen: { alignSelf: 'flex-start', marginTop: 10, minHeight: 40, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 20, borderWidth: 1 },
+  timing: { fontSize: 11, marginTop: 6 },
   listenText: { fontSize: 13, fontWeight: '600' },
   fill: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1 },

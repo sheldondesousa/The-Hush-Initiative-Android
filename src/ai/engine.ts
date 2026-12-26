@@ -55,16 +55,23 @@ export function loadModel(onProgress: (progress: number) => void): Promise<void>
   return loading;
 }
 
-export async function ask(systemPrompt: string, question: string, onText: (text: string) => void) {
-  if (!model) throw new Error('The model is not loaded.');
-  model.resetConversation(undefined, systemPrompt);
-  let text = '';
-  const started = Date.now();
-  const reply = await model.execute([{ type: 'text', text: question }], (token) => {
-    if (!text && token) console.log(`Hush AI: first words after ${seconds(started)}.`);
-    text += token;
-    onText(text);
+// The model holds one conversation at a time, so requests take turns.
+let turn: Promise<unknown> = Promise.resolve();
+
+export function ask(systemPrompt: string, question: string, onText: (text: string) => void, label = 'answer') {
+  const run = turn.then(async () => {
+    if (!model) throw new Error('The model is not loaded.');
+    model.resetConversation(undefined, systemPrompt);
+    let text = '';
+    const started = Date.now();
+    const reply = await model.execute([{ type: 'text', text: question }], (token) => {
+      if (!text && token) console.log(`Hush AI: ${label}, first words after ${seconds(started)}.`);
+      text += token;
+      onText(text);
+    });
+    console.log(`Hush AI: ${label} finished after ${seconds(started)}.`);
+    return reply;
   });
-  console.log(`Hush AI: answer finished after ${seconds(started)}.`);
-  return reply;
+  turn = run.catch(() => undefined);
+  return run;
 }
