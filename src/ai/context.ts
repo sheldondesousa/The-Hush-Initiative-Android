@@ -53,10 +53,18 @@ const SAYS_YES = /^\s*(yes|yeah|yep|yup|sure|ok|okay|please|go on|go ahead|tell 
 
 const SAYS_NO = /^\s*(no|nope|nah|not (now|really)|i'?m (good|fine))\b/i;
 
+const HEADINGS_ONLY = ['preparation', 'when'];
+
 function fullInfo(exercise: Exercise) {
   const detail = exerciseDetails[exercise.id];
   const guide = detail?.guide
-    .map((section) => `${section.title}: ${section.items.map((item) => [item.label, item.text].filter(Boolean).join(' ')).join(' ')}`)
+    .map((section) => {
+      // Preparation and "Try this when" are sent as their headings only.
+      const items = HEADINGS_ONLY.includes(section.id)
+        ? section.items.map((item) => item.label?.replace(/:$/, '') ?? item.text).join('; ')
+        : section.items.map((item) => [item.label, item.text].filter(Boolean).join(' ')).join(' ');
+      return `${section.title}: ${items}`;
+    })
     .join('\n');
   return [
     `## ${exercise.name}`,
