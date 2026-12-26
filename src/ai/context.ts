@@ -12,8 +12,11 @@ const ALIASES: Record<string, RegExp> = {
   humming: /humm|\bbee\b|bhramari/i,
 };
 
+const rhythm = (exercise: Exercise) =>
+  exercise.phases.map((phase) => `${phase.label} ${phase.seconds}s`).join(', ');
+
 const overview = exercises
-  .map((e) => `- ${e.name}: for ${e.bestFor.toLowerCase()}, ${e.duration}.`)
+  .map((e) => `- ${e.name}: for ${e.bestFor.toLowerCase()}, ${e.duration}, ${e.cycles} cycles. Rhythm: ${rhythm(e)}.`)
   .join('\n');
 
 function fullInfo(exercise: Exercise) {
