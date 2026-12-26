@@ -4,7 +4,7 @@ import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInpu
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 
-import { buildSystemPrompt, matchExercises } from '../ai/context';
+import { buildSystemPrompt, buildUserMessage, retrieve } from '../ai/context';
 import { ask, hasDownloadedModel, isModelLoaded, loadModel } from '../ai/engine';
 import { createSpeaker, listen, type Speaker } from '../ai/voice';
 import type { Exercise } from '../data';
@@ -140,11 +140,10 @@ export function AiChatScreen({ palette, isDark, onBack, titleFont }: {
       reader?.push(text);
       if (mounted.current) setMessages((list) => [...list.slice(0, -1), { from: 'hush', text }]);
     };
-    // A follow-up such as "is it safe?" keeps the exercise from the last question.
-    const named = matchExercises(question);
-    if (named.length) focus.current = named;
+    const retrieved = retrieve(question, focus.current);
+    focus.current = retrieved.focus;
     try {
-      const answer = await ask(buildSystemPrompt(focus.current, previous.current), question, show);
+      const answer = await ask(buildSystemPrompt(previous.current), buildUserMessage(retrieved.info, question), show);
       show(answer.trim());
       previous.current = { question, answer: answer.trim() };
       reader?.finish(answer.trim());
