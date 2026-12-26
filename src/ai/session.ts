@@ -1,5 +1,6 @@
 // One chat's memory and the steps of a turn, shared by the chat screen and the evals so both
 // behave the same.
+import { REFUSAL, repeatsPrompt } from './blocks';
 import { OFFER, SUMMARY_PROMPT, SYSTEM_PROMPT, buildSummaryRequest, buildUserMessage, leftOutOfSummary, retrieve, summarise, trimSummary, type Topic } from './context';
 import { ask } from './engine';
 
@@ -64,14 +65,22 @@ export function createChat() {
         onTiming?.({ wait: since(asked) });
       }
       let started = false;
+      // The self-harm line is one the model is meant to pass on.
+      const leaks = (reply: string) => repeatsPrompt(reply, SYSTEM_PROMPT, /hurting themselves/);
+      let blocked = false;
       const answer = await ask(SYSTEM_PROMPT, buildUserMessage(retrieved.info, retrieved.question, summary), (reply) => {
         if (!started && reply) {
           started = true;
           // From the tap on Send, so it includes any wait for the summary.
           onTiming?.({ first: since(asked) });
         }
-        show(reply);
+        blocked ||= leaks(reply);
+        show(blocked ? REFUSAL : reply);
       });
+      if (blocked || leaks(answer)) {
+        show(REFUSAL);
+        return { text: `${notice}${REFUSAL}`.trim(), remembered: unchanged() };
+      }
       const offer = retrieved.offered ? `\n\n${OFFER}` : '';
       show(`${answer.trim()}${offer}`);
       const text = `${notice}${answer.trim()}${offer}`.trim();

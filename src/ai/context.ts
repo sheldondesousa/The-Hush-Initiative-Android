@@ -1,3 +1,4 @@
+import { REFUSAL, asksNewRole } from './blocks';
 import { exercises, type Exercise } from '../data';
 import { exerciseDetails } from '../exerciseDetails';
 import { ALIAS_GROUPS } from './aliases';
@@ -154,6 +155,10 @@ export function retrieve(question: string, topic: Topic): Topic & { info: string
   if (matchSections(question).notice === crisis.message) {
     // Neither the message nor the reply goes into the summary of the chat.
     return { info: '', focus, offered: false, question, notice: crisis.message, unremembered: true };
+  }
+
+  if (asksNewRole(question)) {
+    return { info: '', focus, offered: false, question, notice: REFUSAL, unremembered: true };
   }
 
   const named = matchExercises(question);
