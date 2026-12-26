@@ -88,11 +88,17 @@ const TOPICS: [asked: RegExp, covered: RegExp][] = [
 ];
 const MOST = 2;
 
-/** The precautions, of those given, that are about what the question asks. */
-export function relevantPrecautions(question: string, precautions: string[]) {
+/**
+ * The precautions, of those given, that are about what the question asks. A heading such as "Not
+ * While Driving" counts towards the match but is not shown.
+ */
+export function relevantPrecautions(question: string, precautions: { heading?: string; text: string }[]) {
   const text = plain(question);
   const wanted = TOPICS.filter(([asked]) => asked.test(text)).map(([, covered]) => covered);
-  return precautions.filter((line) => wanted.some((covered) => covered.test(line))).slice(0, MOST);
+  return precautions
+    .filter(({ heading, text: line }) => wanted.some((covered) => covered.test(`${heading ?? ''} ${line}`)))
+    .slice(0, MOST)
+    .map((precaution) => precaution.text);
 }
 
 export function medicalAnswer(precautions: string) {

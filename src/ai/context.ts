@@ -89,7 +89,10 @@ export function matchSections(text: string): { sections: string[]; notice?: stri
 // An exercise's precautions, one to a line, without their headings.
 function precautions(exercise: Exercise) {
   const guide = exerciseDetails[exercise.id]?.guide.find((section) => section.id === 'precautions');
-  return [...(guide?.items.map((item) => item.text) ?? []), ...exercise.precautions];
+  return [
+    ...(guide?.items.map((item) => ({ heading: item.label, text: item.text })) ?? []),
+    ...exercise.precautions.map((text) => ({ heading: undefined, text })),
+  ];
 }
 
 // Sent when a user asks about an exercise.
