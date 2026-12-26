@@ -4,21 +4,20 @@ import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInpu
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 
-import {
-  OFFER, SUMMARY_PROMPT, SYSTEM_PROMPT, buildSummaryRequest, buildUserMessage, retrieve, summarise, trimSummary, type Topic,
-} from '../ai/context';
-import { ask, hasDownloadedModel, isModelLoaded, loadModel } from '../ai/engine';
+import { hasDownloadedModel, isModelLoaded, loadModel } from '../ai/engine';
+import { createChat, type Timing } from '../ai/session';
 import { createSpeaker, listen, type Speaker } from '../ai/voice';
 
 type ChatPalette = {
   bg: string; surface: string; text: string; muted: string; accent: string; border: string;
 };
-/** Seconds, for testing speed. `wait` is the time spent finishing the previous summary. */
-type Timing = { wait?: number; first?: number; summary?: number };
 type Message = { from: 'you' | 'hush'; text: string; timing?: Timing };
 type Status = 'checking' | 'setup' | 'loading' | 'ready';
 
-const since = (start: number) => (Date.now() - start) / 1000;
+// Only a test build, made with EXPO_PUBLIC_HUSH_EVALS=1, carries the eval suite and its button.
+const EvalPanel = process.env.EXPO_PUBLIC_HUSH_EVALS === '1'
+  ? (require('./EvalPanel') as typeof import('./EvalPanel')).EvalPanel
+  : null;
 
 function describe({ wait, first, summary }: Timing) {
   return [
@@ -43,10 +42,7 @@ export function AiChatScreen({ palette, isDark, onBack, titleFont }: {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
   const [answering, setAnswering] = useState(false);
-  const topic = useRef<Topic>({ focus: [], offered: false });
-  const summary = useRef<string | undefined>(undefined);
-  // The summary being written, so the next question can wait for it.
-  const summarising = useRef<Promise<void> | null>(null);
+  const chat = useRef(createChat());
   const mounted = useRef(true);
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState<number | null>(null);
@@ -145,23 +141,6 @@ export function AiChatScreen({ palette, isDark, onBack, titleFont }: {
     }
   };
 
-  /** Rewrites the memory of the chat once an answer is out; the next question waits for it. */
-  const remember = (index: number, question: string, answer: string, focus: Topic['focus']) => {
-    const before = summary.current;
-    summary.current = summarise(question, answer, focus);
-    const started = Date.now();
-    summarising.current = ask(SUMMARY_PROMPT, buildSummaryRequest(before, question, answer), () => {}, 'summary')
-      .then((text) => {
-        if (text.trim()) summary.current = trimSummary(text);
-        console.log(`Hush AI: summary is "${summary.current}"`);
-        addTiming(index, { summary: since(started) });
-      })
-      .catch(() => {})
-      .then(() => {
-        summarising.current = null;
-      });
-  };
-
   const send = async (value: string) => {
     const question = value.trim();
     if (!question || answering) return;
@@ -175,46 +154,26 @@ export function AiChatScreen({ palette, isDark, onBack, titleFont }: {
     setMessages((list) => [...list, { from: 'you', text: question }, { from: 'hush', text: '' }]);
     const answerIndex = messages.length + 1;
     const reader = readAloud ? startReading(answerIndex) : null;
-    const retrieved = retrieve(question, topic.current);
-    topic.current = { focus: retrieved.focus, offered: retrieved.offered };
-    // A health message comes from the app itself, so it shows at once and does not depend on the model.
-    const notice = retrieved.notice ? `${retrieved.notice}\n\n` : '';
-    const show = (reply: string) => {
-      const text = `${notice}${reply}`.trim();
+    const show = (text: string) => {
       reader?.push(text);
       if (mounted.current) setMessages((list) => [...list.slice(0, -1), { ...list[list.length - 1], text }]);
     };
-    const asked = Date.now();
+    // Kept so a health message stays on screen and is read even if the model then fails.
+    let shown = '';
     try {
-      if (notice) show('');
-      // With a message and no exercise to give precautions for, the message is the whole answer.
-      if (notice && !retrieved.info) {
-        reader?.finish(notice.trim());
-        // A condition mentioned here must still be remembered.
-        remember(answerIndex, question, notice.trim(), retrieved.focus);
-        return;
-      }
-      if (summarising.current) {
-        await summarising.current;
-        addTiming(answerIndex, { wait: since(asked) });
-      }
-      let started = false;
-      const answer = await ask(SYSTEM_PROMPT, buildUserMessage(retrieved.info, retrieved.question, summary.current), (text) => {
-        if (!started && text) {
-          started = true;
-          // From the tap on Send, so it includes any wait for the summary.
-          addTiming(answerIndex, { first: since(asked) });
-        }
-        show(text);
+      const { text } = await chat.current.send(question, {
+        onText: (value) => {
+          shown = value;
+          show(value);
+        },
+        onTiming: (timing) => addTiming(answerIndex, timing),
       });
-      const offer = retrieved.offered ? `\n\n${OFFER}` : '';
-      show(`${answer.trim()}${offer}`);
-      remember(answerIndex, question, answer.trim(), retrieved.focus);
-      reader?.finish(`${notice}${answer.trim()}${offer}`.trim());
+      show(text);
+      reader?.finish(text);
     } catch (e) {
       reader?.stop();
       if (!mounted.current) return;
-      if (!notice) setMessages((list) => list.slice(0, -1));
+      if (!shown) setMessages((list) => list.slice(0, -1));
       setError(e instanceof Error ? e.message : 'Hush could not answer.');
     } finally {
       if (mounted.current) setAnswering(false);
@@ -257,6 +216,7 @@ export function AiChatScreen({ palette, isDark, onBack, titleFont }: {
                       <Text style={[styles.chipText, { color: palette.accent }]}>{starter}</Text>
                     </Pressable>
                   ))}
+                  {EvalPanel && <EvalPanel color={palette.accent} muted={palette.muted} />}
                 </View>
               )}
               {messages.map((message, index) => (

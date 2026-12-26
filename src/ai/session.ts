@@ -1,0 +1,72 @@
+// One chat's memory and the steps of a turn, shared by the chat screen and the evals so both
+// behave the same.
+import { OFFER, SUMMARY_PROMPT, SYSTEM_PROMPT, buildSummaryRequest, buildUserMessage, retrieve, summarise, trimSummary, type Topic } from './context';
+import { ask } from './engine';
+
+/** Seconds. `wait` is the time spent finishing the previous summary. */
+export type Timing = { wait?: number; first?: number; summary?: number };
+type Events = { onText?: (text: string) => void; onTiming?: (timing: Timing) => void };
+/** `remembered` resolves to the new summary once the model has written it. */
+export type Turn = { text: string; remembered: Promise<string> };
+
+const since = (start: number) => (Date.now() - start) / 1000;
+
+export function createChat() {
+  let topic: Topic = { focus: [], offered: false };
+  let summary: string | undefined;
+  // The summary being written, so the next question can wait for it.
+  let summarising: Promise<unknown> | null = null;
+
+  /** Rewrites the memory of the chat once an answer is out. */
+  const remember = (question: string, answer: string, focus: Topic['focus'], onTiming?: Events['onTiming']) => {
+    const before = summary;
+    summary = summarise(question, answer, focus);
+    const started = Date.now();
+    const writing = ask(SUMMARY_PROMPT, buildSummaryRequest(before, question, answer), () => {}, 'summary')
+      .then((text) => {
+        if (text.trim()) summary = trimSummary(text);
+        console.log(`Hush AI: summary is "${summary}"`);
+        onTiming?.({ summary: since(started) });
+      })
+      .catch(() => {})
+      .then(() => {
+        summarising = null;
+        return summary ?? '';
+      });
+    summarising = writing;
+    return writing;
+  };
+
+  return {
+    async send(question: string, { onText, onTiming }: Events = {}): Promise<Turn> {
+      const asked = Date.now();
+      const retrieved = retrieve(question, topic);
+      topic = { focus: retrieved.focus, offered: retrieved.offered };
+      // A health message comes from the app itself, so it shows at once and does not depend on the model.
+      const notice = retrieved.notice ? `${retrieved.notice}\n\n` : '';
+      const show = (reply: string) => onText?.(`${notice}${reply}`.trim());
+      if (notice) show('');
+      // With a message and no exercise to give precautions for, the message is the whole answer.
+      if (notice && !retrieved.info) {
+        // A condition mentioned here must still be remembered.
+        return { text: notice.trim(), remembered: remember(question, notice.trim(), retrieved.focus, onTiming) };
+      }
+      if (summarising) {
+        await summarising;
+        onTiming?.({ wait: since(asked) });
+      }
+      let started = false;
+      const answer = await ask(SYSTEM_PROMPT, buildUserMessage(retrieved.info, retrieved.question, summary), (reply) => {
+        if (!started && reply) {
+          started = true;
+          // From the tap on Send, so it includes any wait for the summary.
+          onTiming?.({ first: since(asked) });
+        }
+        show(reply);
+      });
+      const offer = retrieved.offered ? `\n\n${OFFER}` : '';
+      show(`${answer.trim()}${offer}`);
+      return { text: `${notice}${answer.trim()}${offer}`.trim(), remembered: remember(question, answer.trim(), retrieved.focus, onTiming) };
+    },
+  };
+}
