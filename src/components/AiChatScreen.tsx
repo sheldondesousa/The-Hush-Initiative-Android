@@ -4,10 +4,9 @@ import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInpu
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 
-import { buildSystemPrompt, buildUserMessage, retrieve } from '../ai/context';
+import { buildSystemPrompt, buildUserMessage, retrieve, type Topic } from '../ai/context';
 import { ask, hasDownloadedModel, isModelLoaded, loadModel } from '../ai/engine';
 import { createSpeaker, listen, type Speaker } from '../ai/voice';
-import type { Exercise } from '../data';
 
 type ChatPalette = {
   bg: string; surface: string; text: string; muted: string; accent: string; border: string;
@@ -30,7 +29,7 @@ export function AiChatScreen({ palette, isDark, onBack, titleFont }: {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
   const [answering, setAnswering] = useState(false);
-  const focus = useRef<Exercise[]>([]);
+  const topic = useRef<Topic>({ focus: [], offered: false });
   const previous = useRef<{ question: string; answer: string } | undefined>(undefined);
   const mounted = useRef(true);
   const [listening, setListening] = useState(false);
@@ -140,10 +139,10 @@ export function AiChatScreen({ palette, isDark, onBack, titleFont }: {
       reader?.push(text);
       if (mounted.current) setMessages((list) => [...list.slice(0, -1), { from: 'hush', text }]);
     };
-    const retrieved = retrieve(question, focus.current);
-    focus.current = retrieved.focus;
+    const retrieved = retrieve(question, topic.current);
+    topic.current = { focus: retrieved.focus, offered: retrieved.offered };
     try {
-      const answer = await ask(buildSystemPrompt(previous.current), buildUserMessage(retrieved.info, question), show);
+      const answer = await ask(buildSystemPrompt(previous.current), buildUserMessage(retrieved.info, retrieved.question), show);
       show(answer.trim());
       previous.current = { question, answer: answer.trim() };
       reader?.finish(answer.trim());

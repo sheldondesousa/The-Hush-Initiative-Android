@@ -38,6 +38,19 @@ const INTENTIONS: Record<string, RegExp> = {
 // "Does it help with stress?" is about the exercise already being discussed.
 const REFERS_BACK = /\b(it|this|that|this one|that one)\b/i;
 
+// Sent for "which exercise helps me ...": the essentials only, then an offer of the rest.
+const briefInfo = (e: Exercise) => [
+  `Exercise name: ${e.name}`,
+  `Intention: ${e.bestFor}`,
+  `Time: ${e.duration}`,
+  `Cycles: ${e.cycles}`,
+  `Rhythm: ${rhythm(e)}`,
+].join('\n');
+
+const OFFER_MORE = 'Give the exercise name, intention, time, cycles and rhythm, then ask if the user wants to know more.';
+
+const SAYS_YES = /^\s*(yes|yeah|yep|yup|sure|ok|okay|please|go on|go ahead|tell me more|more)\b/i;
+
 function fullInfo(exercise: Exercise) {
   const detail = exerciseDetails[exercise.id];
   const guide = detail?.guide
@@ -57,21 +70,33 @@ export function matchExercises(text: string): Exercise[] {
   return exercises.filter((e) => ALIASES[e.id]?.test(text)).slice(0, 2);
 }
 
+/** What the conversation is about: the last exercises, and whether more about them was offered. */
+export type Topic = { focus: Exercise[]; offered: boolean };
+
 /**
- * Picks the information to send with a question: the exercises it names; else, for a follow-up
- * ("is it safe?"), the ones last asked about; else those meant for the intention it mentions;
- * else the list for a general question.
+ * Picks the information to send with a question, in this order: the exercises it names; the full
+ * information if the user accepts an offer of more; for a follow-up ("is it safe?"), the exercises
+ * last asked about; the essentials of those meant for the intention it mentions; the list, for a
+ * general question; otherwise the exercises last asked about.
  */
-export function retrieve(question: string, focus: Exercise[]): { info: string; focus: Exercise[] } {
+export function retrieve(question: string, topic: Topic): Topic & { info: string; question: string } {
+  const { focus } = topic;
+  const full = (list: Exercise[], asked = question) =>
+    ({ info: list.map(fullInfo).join('\n\n'), focus: list, offered: false, question: asked });
+
   const named = matchExercises(question);
-  if (named.length) return { info: named.map(fullInfo).join('\n\n'), focus: named };
-  const carryOn = () => ({ info: focus.map(fullInfo).join('\n\n'), focus });
-  if (focus.length && REFERS_BACK.test(question)) return carryOn();
+  if (named.length) return full(named);
+  if (topic.offered && SAYS_YES.test(question)) {
+    return full(focus, `Yes, tell me more about ${focus.map((e) => e.name).join(' and ')}.`);
+  }
+  if (focus.length && REFERS_BACK.test(question)) return full(focus);
   const intended = matchIntention(question);
-  if (intended.length) return { info: intended.map(fullInfo).join('\n\n'), focus: intended };
-  if (ASKS_FOR_CHOICE.test(question)) return { info: allExercises, focus: [] };
-  if (focus.length) return carryOn();
-  return { info: '', focus };
+  if (intended.length) {
+    return { info: `${intended.map(briefInfo).join('\n\n')}\n\n${OFFER_MORE}`, focus: intended, offered: true, question };
+  }
+  if (ASKS_FOR_CHOICE.test(question)) return { info: allExercises, focus: [], offered: false, question };
+  if (focus.length) return full(focus);
+  return { info: '', focus, offered: false, question };
 }
 
 /** Exercises meant for what the text asks for, at most two. An exact "best for" phrase wins. */
