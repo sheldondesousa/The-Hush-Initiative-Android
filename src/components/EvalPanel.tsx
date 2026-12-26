@@ -6,14 +6,22 @@ import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { evalCases } from '../../evals/suite';
 import { createChat, type Timing } from '../ai/session';
 
-const KEY = 'hush.eval-results.v1';
+// A build made to retry a few questions runs only those, three times each, and saves them apart
+// from a full run.
+const ONLY = process.env.EXPO_PUBLIC_HUSH_EVAL_ONLY?.split(',');
+const CASES = ONLY
+  ? [1, 2, 3].flatMap((round) => evalCases
+    .filter((item) => item.turns.some((turn) => ONLY.includes(turn.id)))
+    .map((item) => ({ turns: item.turns.map((turn) => ({ ...turn, id: `${turn.id} #${round}` })) })))
+  : evalCases;
+const KEY = ONLY ? `hush.eval-retry.${ONLY.join()}` : 'hush.eval-results.v1';
 type Result = { id: string; q: string; answer: string; memory?: string; error?: string } & Timing;
 
 export function EvalPanel({ color, muted }: { color: string; muted: string }) {
   const [results, setResults] = useState<Result[]>([]);
   const [running, setRunning] = useState(false);
   const stop = useRef(false);
-  const total = evalCases.reduce((sum, item) => sum + item.turns.length, 0);
+  const total = CASES.reduce((sum, item) => sum + item.turns.length, 0);
 
   useEffect(() => {
     AsyncStorage.getItem(KEY).then((saved) => saved && setResults(JSON.parse(saved)));
@@ -27,7 +35,7 @@ export function EvalPanel({ color, muted }: { color: string; muted: string }) {
     stop.current = false;
     setRunning(true);
     const done = [...results];
-    for (const conversation of evalCases) {
+    for (const conversation of CASES) {
       if (stop.current) break;
       if (conversation.turns.every((turn) => done.some((result) => result.id === turn.id))) continue;
       const chat = createChat();
