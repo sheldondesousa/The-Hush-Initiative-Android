@@ -56,7 +56,7 @@ export function createChat() {
       if (notice) show('');
       // With a message and no exercise to give precautions for, the message is the whole answer.
       if (notice && !retrieved.info) {
-        const remembered = leftOutOfSummary(notice) ? unchanged() : remember(question, notice.trim(), retrieved.focus, onTiming);
+        const remembered = leftOutOfSummary(question, notice) ? unchanged() : remember(question, notice.trim(), retrieved.focus, onTiming);
         return { text: notice.trim(), remembered };
       }
       if (summarising) {
@@ -75,7 +75,7 @@ export function createChat() {
       const offer = retrieved.offered ? `\n\n${OFFER}` : '';
       show(`${answer.trim()}${offer}`);
       const text = `${notice}${answer.trim()}${offer}`.trim();
-      const remembered = leftOutOfSummary(text) ? unchanged() : remember(question, answer.trim(), retrieved.focus, onTiming);
+      const remembered = leftOutOfSummary(question, text) ? unchanged() : remember(question, answer.trim(), retrieved.focus, onTiming);
       return { text, remembered };
     },
   };
