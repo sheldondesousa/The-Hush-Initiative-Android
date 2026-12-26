@@ -53,25 +53,41 @@ const SAYS_YES = /^\s*(yes|yeah|yep|yup|sure|ok|okay|please|go on|go ahead|tell 
 
 const SAYS_NO = /^\s*(no|nope|nah|not (now|really)|i'?m (good|fine))\b/i;
 
-const HEADINGS_ONLY = ['preparation', 'when'];
+// Words that ask for one section of an exercise's guide. Health and safety ask for Precautions.
+const SECTIONS: Record<string, RegExp> = {
+  tips: /\btips?\b/i,
+  preparation: /prepar|get ready|set ?up|before (i )?(start|begin)/i,
+  when: /try this when|when (should|to|can|do|would)\b|best time/i,
+  precautions: /precaution|\bsafe|safety|\brisk|warning|side effect|health|dizz|light.?headed|pregnan|asthma|copd|blood pressure|heart (condition|disease|problem)|driv/i,
+};
 
-function fullInfo(exercise: Exercise) {
+export function matchSections(text: string): string[] {
+  return Object.keys(SECTIONS).filter((id) => SECTIONS[id].test(text));
+}
+
+/**
+ * An exercise's information. With no sections asked for, each section is sent as its headings only;
+ * otherwise only the sections asked for are sent, in full.
+ */
+function exerciseInfo(exercise: Exercise, asked: string[] = []) {
   const detail = exerciseDetails[exercise.id];
   const guide = detail?.guide
+    .filter((section) => !asked.length || asked.includes(section.id))
     .map((section) => {
-      // Preparation and "Try this when" are sent as their headings only.
-      const items = HEADINGS_ONLY.includes(section.id)
-        ? section.items.map((item) => item.label?.replace(/:$/, '') ?? item.text).join('; ')
-        : section.items.map((item) => [item.label, item.text].filter(Boolean).join(' ')).join(' ');
-      return `${section.title}: ${items}`;
+      if (!asked.length) {
+        const headings = section.items.map((item) => item.label?.replace(/:$/, '') ?? item.text);
+        return `${section.title}: ${headings.join('; ')}`;
+      }
+      const items = section.items.map((item) => [item.label, item.text].filter(Boolean).join(' '));
+      const extra = section.id === 'tips' ? exercise.tips : section.id === 'precautions' ? exercise.precautions : [];
+      return `${section.title}: ${[...items, ...extra].join(' ')}`;
     })
     .join('\n');
   return [
     `## ${exercise.name}`,
     summaryLine(exercise),
-    detail?.summary ?? exercise.description,
+    asked.length ? '' : detail?.summary ?? exercise.description,
     guide,
-    `Also: ${[...exercise.tips, ...exercise.precautions].join(' ')}`,
   ].filter(Boolean).join('\n');
 }
 
@@ -84,17 +100,29 @@ export function matchExercises(text: string): Exercise[] {
 export type Topic = { focus: Exercise[]; offered: boolean };
 
 /**
- * Picks the information to send with a question, in this order: the exercises it names; the full
- * information if the user accepts an offer of more; for a follow-up ("is it safe?"), the exercises
+ * Picks the information to send with a question, in this order: the guide sections it asks for;
+ * the exercises it names; their information if the user accepts an offer of more; for a follow-up ("is it safe?"), the exercises
  * last asked about; the essentials of those meant for the intention it mentions; the list, for a
  * general question; otherwise the exercises last asked about.
  */
 export function retrieve(question: string, topic: Topic): Topic & { info: string; question: string } {
   const { focus } = topic;
   const full = (list: Exercise[], asked = question) =>
-    ({ info: list.map(fullInfo).join('\n\n'), focus: list, offered: false, question: asked });
+    ({ info: list.map((e) => exerciseInfo(e)).join('\n\n'), focus: list, offered: false, question: asked });
 
   const named = matchExercises(question);
+  const intended = matchIntention(question);
+
+  // "Any tips?" is about the exercise named, else the one being discussed, else the intention.
+  const sections = matchSections(question);
+  if (sections.length) {
+    const list = named.length ? named
+      : focus.length && (REFERS_BACK.test(question) || !intended.length) ? focus : intended;
+    if (list.length) {
+      return { info: list.map((e) => exerciseInfo(e, sections)).join('\n\n'), focus: list, offered: false, question };
+    }
+  }
+
   if (named.length) return full(named);
   if (topic.offered && SAYS_YES.test(question)) {
     return full(focus, `Yes, tell me more about ${focus.map((e) => e.name).join(' and ')}.`);
@@ -102,7 +130,6 @@ export function retrieve(question: string, topic: Topic): Topic & { info: string
   // Declining the offer sends nothing more.
   if (topic.offered && SAYS_NO.test(question)) return { info: '', focus, offered: false, question };
   if (focus.length && REFERS_BACK.test(question)) return full(focus);
-  const intended = matchIntention(question);
   if (intended.length) {
     return { info: `${intended.map(briefInfo).join('\n\n')}\n\n${OFFER_MORE}`, focus: intended, offered: true, question };
   }
