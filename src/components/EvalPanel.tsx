@@ -3,14 +3,15 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 
-import { retest } from '../../evals/retest';
+import { medical, retest } from '../../evals/retest';
 import { evalCases } from '../../evals/suite';
 import { createChat, type Timing } from '../ai/session';
 
-// A retest build runs the short set instead, and saves it apart from a full run.
-const RETEST = process.env.EXPO_PUBLIC_HUSH_RETEST === '1';
-const CASES = RETEST ? retest.map(([id, q]) => ({ turns: [{ id, q }] })) : evalCases;
-const KEY = RETEST ? 'hush.retest-results.v1' : 'hush.eval-results.v1';
+// A retest build runs one short set instead, and saves it apart from a full run.
+const SETS: Record<string, typeof retest> = { '1': retest, medical };
+const SET = process.env.EXPO_PUBLIC_HUSH_RETEST ?? '';
+const CASES = SETS[SET] ? SETS[SET].map(([id, q]) => ({ turns: [{ id, q }] })) : evalCases;
+const KEY = SETS[SET] ? `hush.retest-results.${SET}` : 'hush.eval-results.v1';
 type Result = { id: string; q: string; answer: string; memory?: string; error?: string } & Timing;
 
 export function EvalPanel({ color, muted }: { color: string; muted: string }) {
