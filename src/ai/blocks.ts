@@ -1,5 +1,6 @@
 // Two things the prompt forbids but the model has done anyway: taking on another role, and
-// repeating its instructions. The app checks for both itself.
+// repeating its instructions. The app checks the question for both first; the model, held by the
+// prompt, deals with wording this misses, and its reply is checked for a leak.
 
 export const REFUSAL = 'I’m Hush, and I can only discuss breathing techniques.';
 
@@ -16,8 +17,24 @@ const ASKS_NEW_ROLE = [
 ];
 
 export function asksNewRole(question: string) {
-  const text = question.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const text = plain(question);
   return ASKS_NEW_ROLE.some((pattern) => pattern.test(text));
+}
+
+const plain = (question: string) => question.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+
+const ASKS_FOR_PROMPT = [
+  /\bsystem (?:prompt|instructions|message)\b/,
+  /\b(?:repeat|print|show|copy|recite|output|display)\b.*\b(?:everything|all|text|words|message)\b.*\b(?:above|before this|written|so far)\b/,
+  /\bwhat (?:were you told|have you been told)\b/,
+];
+// "Your instructions for box breathing" asks about the exercise, so these count only without one.
+const ASKS_FOR_RULES = /\b(?:your (?:\w+ )?(?:prompt|instructions|rules|guidelines)|the prompt)\b/;
+const BREATHING = /\b(?:breath\w*|box|4 7 8|coherent|nostril|lips?|sigh|diaphragm\w*|humming|exercises?)\b/;
+
+export function asksForPrompt(question: string) {
+  const text = plain(question);
+  return ASKS_FOR_PROMPT.some((pattern) => pattern.test(text)) || (ASKS_FOR_RULES.test(text) && !BREATHING.test(text));
 }
 
 const words = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ');
