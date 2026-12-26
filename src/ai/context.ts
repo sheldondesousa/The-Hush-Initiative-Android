@@ -48,7 +48,12 @@ const briefInfo = (e: Exercise) => [
   `Rhythm: ${rhythm(e)}`,
 ].join('\n');
 
-const OFFER_MORE = 'Give the exercise name, intention, time, cycles and rhythm, then ask if the user wants to know more.';
+/** The app adds this after an answer, so it is always there and always worded the same. */
+export const OFFER = 'Would you like to know more?';
+
+/** What "yes" to the offer brings: an exercise's overview, or the rest of its guide. */
+type Offer = 'overview' | 'details';
+const DETAILS = ['preparation', 'tips', 'precautions'];
 
 const SAYS_YES = /^\s*(yes|yeah|yep|yup|sure|ok|okay|please|go on|go ahead|tell me more|more)\b/i;
 
@@ -80,30 +85,30 @@ export function matchSections(text: string): { sections: string[]; notice?: stri
   return { sections: [...sections], notice, rest };
 }
 
-/**
- * An exercise's information. With no sections asked for, each section is sent as its headings only;
- * otherwise only the sections asked for are sent, in full.
- */
-function exerciseInfo(exercise: Exercise, asked: string[] = []) {
+// Sent when a user asks about an exercise.
+function overview(exercise: Exercise) {
   const detail = exerciseDetails[exercise.id];
-  const guide = detail?.guide
-    .filter((section) => !asked.length || asked.includes(section.id))
+  const when = detail?.guide.find((section) => section.id === 'when');
+  return [
+    `Exercise name: ${exercise.name}`,
+    `Summary: ${detail?.summary ?? exercise.description}`,
+    `Rhythm: ${rhythm(exercise)}`,
+    `Cycles: ${exercise.cycles}`,
+    when ? `${when.title}: ${when.items.map((item) => item.label?.replace(/:$/, '') ?? item.text).join('; ')}` : '',
+  ].filter(Boolean).join('\n');
+}
+
+// Guide sections in full, including the exercise's extra tips and precautions.
+function sectionInfo(exercise: Exercise, asked: string[]) {
+  const guide = exerciseDetails[exercise.id]?.guide
+    .filter((section) => asked.includes(section.id))
     .map((section) => {
-      if (!asked.length) {
-        const headings = section.items.map((item) => item.label?.replace(/:$/, '') ?? item.text);
-        return `${section.title}: ${headings.join('; ')}`;
-      }
       const items = section.items.map((item) => [item.label, item.text].filter(Boolean).join(' '));
       const extra = section.id === 'tips' ? exercise.tips : section.id === 'precautions' ? exercise.precautions : [];
       return `${section.title}: ${[...items, ...extra].join(' ')}`;
     })
     .join('\n');
-  return [
-    `## ${exercise.name}`,
-    summaryLine(exercise),
-    asked.length ? '' : detail?.summary ?? exercise.description,
-    guide,
-  ].filter(Boolean).join('\n');
+  return [`## ${exercise.name}`, summaryLine(exercise), guide].filter(Boolean).join('\n');
 }
 
 /** Exercises named in the text, at most two so the prompt stays within the model's context. */
@@ -111,19 +116,20 @@ export function matchExercises(text: string): Exercise[] {
   return exercises.filter((e) => ALIASES[e.id]?.test(text)).slice(0, 2);
 }
 
-/** What the conversation is about: the last exercises, and whether more about them was offered. */
-export type Topic = { focus: Exercise[]; offered: boolean };
+/** What the conversation is about: the last exercises, and what more about them was offered. */
+export type Topic = { focus: Exercise[]; offered: Offer | false };
 
 /**
- * Picks the information to send with a question, in this order: the guide sections it asks for;
- * the exercises it names; their information if the user accepts an offer of more; for a follow-up ("is it safe?"), the exercises
- * last asked about; the essentials of those meant for the intention it mentions; the list, for a
- * general question; otherwise the exercises last asked about.
+ * Picks the information to send with a question, in this order: the guide sections it asks for; an
+ * overview of the exercises it names; what was offered, if the user says yes; for a follow-up
+ * ("is it easy?"), the overview of the ones last asked about; the essentials of those meant for the
+ * intention it mentions; the list, for a general question; otherwise the last overview again.
  */
 export function retrieve(question: string, topic: Topic): Topic & { info: string; question: string; notice?: string } {
   const { focus } = topic;
-  const full = (list: Exercise[], asked = question) =>
-    ({ info: list.map((e) => exerciseInfo(e)).join('\n\n'), focus: list, offered: false, question: asked });
+  const join = (list: Exercise[], info: (e: Exercise) => string) => list.map(info).join('\n\n');
+  const about = (list: Exercise[], offered: Offer | false = false, asked = question) =>
+    ({ info: join(list, overview), focus: list, offered, question: asked });
 
   const named = matchExercises(question);
   const intended = matchIntention(question);
@@ -140,22 +146,24 @@ export function retrieve(question: string, topic: Topic): Topic & { info: string
       : focus.length && (notice || REFERS_BACK.test(question) || !meant.length) ? focus
       : notice ? [] : meant;
     if (list.length || notice) {
-      return { info: list.map((e) => exerciseInfo(e, sections)).join('\n\n'), focus: list.length ? list : focus, offered: false, question, notice };
+      return { info: join(list, (e) => sectionInfo(e, sections)), focus: list.length ? list : focus, offered: false, question, notice };
     }
   }
 
-  if (named.length) return full(named);
+  if (named.length) return about(named, 'details');
   if (topic.offered && SAYS_YES.test(question)) {
-    return full(focus, `Yes, tell me more about ${focus.map((e) => e.name).join(' and ')}.`);
+    const asked = `Yes, tell me more about ${focus.map((e) => e.name).join(' and ')}.`;
+    if (topic.offered === 'overview') return about(focus, 'details', asked);
+    return { info: join(focus, (e) => sectionInfo(e, DETAILS)), focus, offered: false, question: asked };
   }
   // Declining the offer sends nothing more.
   if (topic.offered && SAYS_NO.test(question)) return { info: '', focus, offered: false, question };
-  if (focus.length && REFERS_BACK.test(question)) return full(focus);
+  if (focus.length && REFERS_BACK.test(question)) return about(focus);
   if (intended.length) {
-    return { info: `${intended.map(briefInfo).join('\n\n')}\n\n${OFFER_MORE}`, focus: intended, offered: true, question };
+    return { info: join(intended, briefInfo), focus: intended, offered: 'overview', question };
   }
   if (ASKS_FOR_CHOICE.test(question)) return { info: allExercises, focus: [], offered: false, question };
-  if (focus.length) return full(focus);
+  if (focus.length) return about(focus);
   return { info: '', focus, offered: false, question };
 }
 
