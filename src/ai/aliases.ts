@@ -54,7 +54,7 @@ export const ALIAS_GROUPS: AliasGroup[] = [
     aliases: [
       'safe', 'side effects', 'driving', 'safety', 'unsafe', 'dangerous', 'danger', 'risk', 'risks',
       'warning', 'warnings', 'precaution', 'precautions', 'harmful', 'who should avoid',
-      'should i avoid', 'when should i not', 'when should i stop', 'when not to', 'drive',
+      'should i avoid', 'when should i not', 'when should i stop', 'when not to', 'try again', 'drive',
       'in the car', 'swimming', 'in water', 'in the bath', 'operating machinery',
     ],
   },
@@ -62,7 +62,7 @@ export const ALIAS_GROUPS: AliasGroup[] = [
     name: 'Preparation',
     section: 'preparation',
     aliases: [
-      'get ready', 'before i start', 'how do i sit', 'lie down', 'how do i prep', 'prepare',
+      'get ready', 'before i start', 'how do i sit', 'how should i sit', 'sit upright', 'eyes be closed', 'lie down', 'how do i prep', 'prepare',
       'preparation', 'prep', 'set up', 'setup', 'getting started', 'before i begin',
       'what do i need', 'position', 'posture', 'sitting', 'seated', 'lying down', 'lay down',
       'standing', 'stand up', 'on my back', 'chair', 'where do i put my hands', 'eyes closed',

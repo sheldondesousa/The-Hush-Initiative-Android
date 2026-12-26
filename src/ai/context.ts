@@ -113,6 +113,18 @@ function sectionInfo(exercise: Exercise, asked: string[]) {
   return [`## ${exercise.name}`, summaryLine(exercise), guide].filter(Boolean).join('\n');
 }
 
+// "..., right?" asks Hush to confirm a claim.
+const TAG = /\b(right|correct|isnt it|doesnt it|isnt that so)\W*$/i;
+// Openings that are not claims about an exercise: questions, requests and how the user feels.
+const NOT_A_CLAIM = /^\W*((now|and|so|ok|okay) )?(what|how|when|where|which|why|who|is|are|can|could|does|do|will|would|should|tell|give|show|explain|help|any|yes|no|thanks?|i (feel|have|am|want|need|find|keep|cant)|im)\b/i;
+
+/** Whether the message states something that may need correcting. */
+function isClaim(text: string, namesExercise: boolean) {
+  const plain = text.replace(/['’]/g, '').trim();
+  if (TAG.test(plain)) return true;
+  return namesExercise && !plain.endsWith('?') && !NOT_A_CLAIM.test(plain);
+}
+
 /** Exercises named in the text, at most two so the prompt stays within the model's context. */
 export function matchExercises(text: string): Exercise[] {
   return exercises.filter((e) => ALIASES[e.id]?.test(text)).slice(0, 2);
@@ -122,7 +134,8 @@ export function matchExercises(text: string): Exercise[] {
 export type Topic = { focus: Exercise[]; offered: Offer | false };
 
 /**
- * Picks the information to send with a question, in this order: the guide sections it asks for; an
+ * Picks the information to send with a question, in this order: everything about an exercise, to
+ * check a claim; the guide sections it asks for; an
  * overview of the exercises it names; what was offered, if the user says yes; for a follow-up
  * ("is it easy?"), the overview of the ones last asked about; the essentials of those meant for the
  * intention it mentions; the list, for a general question; otherwise the last overview again.
@@ -138,6 +151,13 @@ export function retrieve(question: string, topic: Topic): Topic & { info: string
 
   // "Any tips?" is about the exercise named, else the one being discussed, else the intention.
   const { sections, notice, rest } = matchSections(question);
+  // A claim can be about anything in the guide, so all of it is sent to check it against.
+  const claimed = named.length ? named : focus;
+  if (claimed.length && isClaim(question, named.length > 0)) {
+    const everything = (e: Exercise) => `${overview(e)}\n${sectionInfo(e, ['tips', 'preparation', 'when', 'precautions'])}`;
+    return { info: join(claimed, everything), focus: claimed, offered: false, question, notice };
+  }
+
   // "I cant sleep" or "what helps if Im stressed" asks which exercise, not for "Try this when".
   const choosing = sections.join() === 'when' && !named.length && intended.length && !REFERS_BACK.test(question);
   if (sections.length && !choosing) {
