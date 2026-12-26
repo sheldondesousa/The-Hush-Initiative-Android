@@ -85,6 +85,7 @@ when building:
 | `EXPO_PUBLIC_HUSH_EVALS=1` | The 125-question suite (`evals/suite.ts`) |
 | plus `EXPO_PUBLIC_HUSH_RETEST=1` | 20 guardrail questions (`evals/retest.ts`) |
 | plus `EXPO_PUBLIC_HUSH_RETEST=medical` | 13 medical questions (`evals/retest.ts`) |
+| plus `EXPO_PUBLIC_HUSH_RETEST=all` | All of the above, 158 questions |
 
 Use **Share** to export the answers. After grading them by hand, score a full run with:
 
