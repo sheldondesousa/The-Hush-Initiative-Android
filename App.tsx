@@ -780,7 +780,7 @@ function ExerciseInfoScreen({
       </ScrollView>
       <View style={[styles.beginDock, { backgroundColor: palette.bg, borderTopColor: palette.border }]}>
         <Pressable onPress={() => onBegin(configuredExercise ?? item)} style={[styles.primaryButton, { backgroundColor: accent }]}>
-          <Text style={[styles.primaryButtonText, { color: palette.bg }]}>Begin practice</Text>
+          <Text style={[styles.primaryButtonText, { color: palette.bg }]}>Start</Text>
         </Pressable>
       </View>
       {exerciseItem && personalization && (
