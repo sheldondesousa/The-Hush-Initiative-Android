@@ -4,7 +4,7 @@ import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInpu
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 
-import { buildSystemPrompt, buildUserMessage, retrieve, type Topic } from '../ai/context';
+import { SYSTEM_PROMPT, buildUserMessage, retrieve, type Topic } from '../ai/context';
 import { ask, hasDownloadedModel, isModelLoaded, loadModel } from '../ai/engine';
 import { createSpeaker, listen, type Speaker } from '../ai/voice';
 
@@ -151,7 +151,7 @@ export function AiChatScreen({ palette, isDark, onBack, titleFont }: {
         reader?.finish(notice.trim());
         return;
       }
-      const answer = await ask(buildSystemPrompt(previous.current), buildUserMessage(retrieved.info, retrieved.question), show);
+      const answer = await ask(SYSTEM_PROMPT, buildUserMessage(retrieved.info, retrieved.question, previous.current), show);
       show(answer.trim());
       previous.current = { question, answer: answer.trim() };
       reader?.finish(`${notice}${answer.trim()}`.trim());
