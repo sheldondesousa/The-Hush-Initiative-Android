@@ -70,7 +70,7 @@ export const DECLINES: Record<Decline, { instruction: string; fallback: string; 
 };
 
 // Sent with an exercise's precautions and the question, so the model can pick the ones that matter.
-const HEALTH_WITH_PRECAUTIONS = 'The question includes a request for medical advice. Decline to provide medical guidance. State only what is in the precautions below. Recommend asking a doctor.';
+const HEALTH_WITH_PRECAUTIONS = 'The question includes a request for medical advice. Decline to provide medical guidance. First tell them to ask a doctor about their question, with no conditions attached. Then state only the precautions below that relate to the question. If none relate, add nothing. Do not suggest stopping or replacing any medication.';
 
 /** What the model is sent for a decline. `precautions` is empty when no exercise is involved, and then the question is not sent. */
 export const declineRequest = (kind: Decline, precautions: string, question: string) =>
