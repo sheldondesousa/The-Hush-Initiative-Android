@@ -14,7 +14,7 @@ const ALIASES: Record<string, RegExp> = {
 };
 
 const rhythm = (exercise: Exercise) =>
-  exercise.phases.map((phase) => `${phase.label.replace(/ (left|right)$/i, '')} ${phase.seconds}s`).join(', ');
+  exercise.phases.map((phase) => `${phase.label.replace(/ (left|right)$/i, '').replace(/^Max$/, 'Top up')} ${phase.seconds}s`).join(', ');
 
 const summaryLine = (e: Exercise) =>
   `- ${e.name}: for ${e.bestFor.toLowerCase()}, ${e.duration}, ${e.cycles} cycles. Rhythm: ${rhythm(e)}.`;
