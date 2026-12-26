@@ -4,7 +4,7 @@ import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInpu
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 
-import { SYSTEM_PROMPT, buildUserMessage, retrieve, type Topic } from '../ai/context';
+import { SYSTEM_PROMPT, buildUserMessage, retrieve, summarise, type Topic } from '../ai/context';
 import { ask, hasDownloadedModel, isModelLoaded, loadModel } from '../ai/engine';
 import { createSpeaker, listen, type Speaker } from '../ai/voice';
 
@@ -30,7 +30,7 @@ export function AiChatScreen({ palette, isDark, onBack, titleFont }: {
   const [draft, setDraft] = useState('');
   const [answering, setAnswering] = useState(false);
   const topic = useRef<Topic>({ focus: [], offered: false });
-  const previous = useRef<{ question: string; answer: string } | undefined>(undefined);
+  const summary = useRef<string | undefined>(undefined);
   const mounted = useRef(true);
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState<number | null>(null);
@@ -151,9 +151,9 @@ export function AiChatScreen({ palette, isDark, onBack, titleFont }: {
         reader?.finish(notice.trim());
         return;
       }
-      const answer = await ask(SYSTEM_PROMPT, buildUserMessage(retrieved.info, retrieved.question, previous.current), show);
+      const answer = await ask(SYSTEM_PROMPT, buildUserMessage(retrieved.info, retrieved.question, summary.current), show);
       show(answer.trim());
-      previous.current = { question, answer: answer.trim() };
+      summary.current = summarise(question, answer.trim(), retrieved.focus);
       reader?.finish(`${notice}${answer.trim()}`.trim());
     } catch (e) {
       reader?.stop();

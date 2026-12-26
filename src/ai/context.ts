@@ -174,12 +174,22 @@ export const SYSTEM_PROMPT = [
   'Reply in plain sentences without lists or formatting, in under 80 words.',
 ].join('\n\n');
 
-// The previous turn goes with the question, never into the system message: it holds the user's own
+// One line, shortened at a word so it stays small.
+const clip = (text: string, max: number) => {
+  const line = text.replace(/\s+/g, ' ').trim();
+  return line.length <= max ? line : `${line.slice(0, max).replace(/\s+\S*$/, '')}...`;
+};
+
+/** The last turn in one line: what it was about, the question and the answer's first sentence. */
+export function summarise(question: string, answer: string, focus: Exercise[]) {
+  const about = focus.map((e) => e.name).join(' and ') || 'breathing exercises';
+  const firstSentence = answer.match(/^[\s\S]*?[.!?](?=\s|$)/)?.[0] ?? answer;
+  return `We are talking about ${about}: the user asked "${clip(question, 80)}" and you answered "${clip(firstSentence, 120)}"`;
+}
+
+// The summary goes with the question, never into the system message: it holds the user's own
 // words, which must not carry the same weight as the guardrails.
-export function buildUserMessage(info: string, question: string, previous?: { question: string; answer: string }) {
-  const parts = [
-    previous ? `Previous question: ${previous.question}\nYour previous answer: ${previous.answer}` : '',
-    info ? `Exercise information:\n${info}` : '',
-  ].filter(Boolean);
+export function buildUserMessage(info: string, question: string, summary?: string) {
+  const parts = [summary ?? '', info ? `Exercise information:\n${info}` : ''].filter(Boolean);
   return parts.length ? [...parts, `Question: ${question}`].join('\n\n') : question;
 }
