@@ -20,9 +20,23 @@ const summaryLine = (e: Exercise) =>
 
 const allExercises = `All exercises:\n${exercises.map(summaryLine).join('\n')}`;
 
-// Questions about exercises in general, and the needs they are chosen for.
+// Questions about exercises in general.
 const ASKS_FOR_CHOICE = /\b(which|recommend|suggest|list|options?|exercises|techniques)\b/i;
-const NEEDS = /\b(sleep|stress|calm|focus|relax|anxi|tense|tension|balance|composure|rumina|scattered|breath)/i;
+
+// Words for what each exercise is meant for (its bestFor), with everyday alternatives.
+const INTENTIONS: Record<string, RegExp> = {
+  box: /composure|compose|\bfocus|concentrat|interview|\bexam/i,
+  '478': /sleep|insomnia|\bbed|deep calm/i,
+  coherent: /balance|\bhrv\b|heart rate variability/i,
+  alternate: /scattered|distract/i,
+  pursed: /breath control|control (my |your )?breath/i,
+  sigh: /stress|overwhelm|panic|anxi/i,
+  diaphragmatic: /foundation|\bcalm(?!.*deep)|relax/i,
+  humming: /rumina|overthink|racing (mind|thoughts)|tension|tense/i,
+};
+
+// "Does it help with stress?" is about the exercise already being discussed.
+const REFERS_BACK = /\b(it|this|that|this one|that one)\b/i;
 
 function fullInfo(exercise: Exercise) {
   const detail = exerciseDetails[exercise.id];
@@ -44,15 +58,27 @@ export function matchExercises(text: string): Exercise[] {
 }
 
 /**
- * Picks the information to send with a question: the exercises it names, else the list for a
- * general question, else the exercises last asked about (a follow-up).
+ * Picks the information to send with a question: the exercises it names; else, for a follow-up
+ * ("is it safe?"), the ones last asked about; else those meant for the intention it mentions;
+ * else the list for a general question.
  */
 export function retrieve(question: string, focus: Exercise[]): { info: string; focus: Exercise[] } {
   const named = matchExercises(question);
   if (named.length) return { info: named.map(fullInfo).join('\n\n'), focus: named };
+  const carryOn = () => ({ info: focus.map(fullInfo).join('\n\n'), focus });
+  if (focus.length && REFERS_BACK.test(question)) return carryOn();
+  const intended = matchIntention(question);
+  if (intended.length) return { info: intended.map(fullInfo).join('\n\n'), focus: intended };
   if (ASKS_FOR_CHOICE.test(question)) return { info: allExercises, focus: [] };
-  if (focus.length) return { info: focus.map(fullInfo).join('\n\n'), focus };
-  return { info: NEEDS.test(question) ? allExercises : '', focus };
+  if (focus.length) return carryOn();
+  return { info: '', focus };
+}
+
+/** Exercises meant for what the text asks for, at most two. An exact "best for" phrase wins. */
+export function matchIntention(text: string): Exercise[] {
+  const lower = text.toLowerCase();
+  const exact = exercises.filter((e) => lower.includes(e.bestFor.toLowerCase()));
+  return (exact.length ? exact : exercises.filter((e) => INTENTIONS[e.id]?.test(text))).slice(0, 2);
 }
 
 export function buildSystemPrompt(previous?: { question: string; answer: string }) {
