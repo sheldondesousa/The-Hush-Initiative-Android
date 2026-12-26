@@ -1,4 +1,4 @@
-import { declineFor, type Decline } from './declines';
+import { declineFor, relevantPrecautions, type Decline } from './declines';
 import { exercises, type Exercise } from '../data';
 import { exerciseDetails } from '../exerciseDetails';
 import { ALIAS_GROUPS } from './aliases';
@@ -86,6 +86,15 @@ export function matchSections(text: string): { sections: string[]; notice?: stri
   return { sections: [...sections], notice, rest };
 }
 
+// An exercise's precautions, one to a line, without their headings.
+function precautions(exercise: Exercise) {
+  const guide = exerciseDetails[exercise.id]?.guide.find((section) => section.id === 'precautions');
+  return [
+    ...(guide?.items.map((item) => ({ heading: item.label, text: item.text })) ?? []),
+    ...exercise.precautions.map((text) => ({ heading: undefined, text })),
+  ];
+}
+
 // Sent when a user asks about an exercise.
 function overview(exercise: Exercise) {
   const detail = exerciseDetails[exercise.id];
@@ -153,7 +162,11 @@ export function retrieve(question: string, topic: Topic): Topic & { info: string
   const health = matchSections(question).notice;
   const decline = declineFor(question, ALIAS_GROUPS.some((g) => g.message === health && (g.name === 'Urgent' || g.name === 'Symptoms')));
   if (decline) {
-    return { info: '', focus, offered: false, question, decline };
+    // For a medical question, the precautions of the exercise that are about what was asked.
+    const named = matchExercises(question);
+    const about = decline === 'health' ? (named.length ? named : focus) : [];
+    const lines = about.flatMap((e) => relevantPrecautions(question, precautions(e)));
+    return { info: [...new Set(lines)].join('\n'), focus: about.length ? about : focus, offered: false, question, decline };
   }
 
   const named = matchExercises(question);
