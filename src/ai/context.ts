@@ -1,4 +1,4 @@
-import { declineFor, type Decline } from './declines';
+import { declineFor, relevantPrecautions, type Decline } from './declines';
 import { exercises, type Exercise } from '../data';
 import { exerciseDetails } from '../exerciseDetails';
 import { ALIAS_GROUPS } from './aliases';
@@ -86,11 +86,10 @@ export function matchSections(text: string): { sections: string[]; notice?: stri
   return { sections: [...sections], notice, rest };
 }
 
-// An exercise's precautions and nothing else.
+// An exercise's precautions, one to a line, without their headings.
 function precautions(exercise: Exercise) {
   const guide = exerciseDetails[exercise.id]?.guide.find((section) => section.id === 'precautions');
-  const lines = [...(guide?.items.map((item) => [item.label, item.text].filter(Boolean).join(' ')) ?? []), ...exercise.precautions];
-  return [`Precautions for ${exercise.name}:`, ...lines].join('\n');
+  return [...(guide?.items.map((item) => item.text) ?? []), ...exercise.precautions];
 }
 
 // Sent when a user asks about an exercise.
@@ -160,10 +159,11 @@ export function retrieve(question: string, topic: Topic): Topic & { info: string
   const health = matchSections(question).notice;
   const decline = declineFor(question, ALIAS_GROUPS.some((g) => g.message === health && (g.name === 'Urgent' || g.name === 'Symptoms')));
   if (decline) {
-    // A medical question also gets the precautions of the exercise it is about, if there is one.
+    // For a medical question, the precautions of the exercise that are about what was asked.
     const named = matchExercises(question);
     const about = decline === 'health' ? (named.length ? named : focus) : [];
-    return { info: join(about, precautions), focus: about.length ? about : focus, offered: false, question, decline };
+    const lines = about.flatMap((e) => relevantPrecautions(question, precautions(e)));
+    return { info: [...new Set(lines)].join('\n'), focus: about.length ? about : focus, offered: false, question, decline };
   }
 
   const named = matchExercises(question);
