@@ -431,7 +431,8 @@ function Library<T extends Exercise | Meditation>({
           {accent === 'breath' ? 'CHOOSE YOUR PATH' : 'FIND YOUR CALM'}
         </Text>
         <View style={styles.titleRow}>
-          <Text style={[styles.title, styles.titleInRow, { color: palette.text }, titleFontsLoaded && { fontFamily: TITLE_FONT_FAMILY }]}>{title}</Text>
+          {/* Beside the chat button, a narrow screen shrinks the title rather than wrapping it. */}
+          <Text numberOfLines={onAiPress ? 1 : undefined} adjustsFontSizeToFit={!!onAiPress} style={[styles.title, styles.titleInRow, { color: palette.text }, titleFontsLoaded && { fontFamily: TITLE_FONT_FAMILY }]}>{title}</Text>
           {onAiPress && (
             <Pressable
               onPress={onAiPress}
@@ -439,7 +440,10 @@ function Library<T extends Exercise | Meditation>({
               accessibilityLabel="AI chat"
               style={({ pressed }) => [styles.aiButton, { backgroundColor: palette.accent, opacity: pressed ? 0.7 : 1 }]}
             >
-              <Text style={[styles.aiButtonText, { color: palette.bg }]}>AI</Text>
+              <Svg width={20} height={20} viewBox="0 0 24 24">
+                <Path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-5 4v-4H4a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 4 5.5Z" fill="none" stroke={palette.bg} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+              </Svg>
+              <Text style={[styles.aiButtonText, { color: palette.bg }]}>AI Chat</Text>
             </Pressable>
           )}
         </View>
@@ -2036,7 +2040,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 40, fontWeight: '400', letterSpacing: -1.2 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   titleInRow: { flexShrink: 1 },
-  aiButton: { minWidth: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
+  aiButton: { height: 48, borderRadius: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 16 },
   aiButtonText: { fontSize: 16, fontWeight: '700' },
   categorySection: { marginTop: 2 },
   categorySeparator: { height: 0.5, marginBottom: 14, marginHorizontal: 18 },

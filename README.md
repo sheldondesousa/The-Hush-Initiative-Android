@@ -15,7 +15,7 @@ The Android-first React Native version of The Hush Initiative, built with Expo a
 
 ## AI chat
 
-Tap **AI** beside "Just Breathe". On first use the app downloads the model (2.58 GB, use Wi-Fi). Typed
+Tap **AI Chat** beside "Just Breathe". On first use the app downloads the model (2.58 GB, use Wi-Fi). Typed
 chat then works offline. Spoken questions are read aloud sentence by sentence; whether speech
 recognition works offline depends on the phone.
 
@@ -85,6 +85,7 @@ when building:
 | `EXPO_PUBLIC_HUSH_EVALS=1` | The 125-question suite (`evals/suite.ts`) |
 | plus `EXPO_PUBLIC_HUSH_RETEST=1` | 20 guardrail questions (`evals/retest.ts`) |
 | plus `EXPO_PUBLIC_HUSH_RETEST=medical` | 13 medical questions (`evals/retest.ts`) |
+| plus `EXPO_PUBLIC_HUSH_RETEST=all` | All of the above, 158 questions |
 
 Use **Share** to export the answers. After grading them by hand, score a full run with:
 

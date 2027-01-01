@@ -7,10 +7,16 @@ import { medical, retest } from '../../evals/retest';
 import { evalCases } from '../../evals/suite';
 import { createChat, type Timing } from '../ai/session';
 
-// A retest build runs one short set instead, and saves it apart from a full run.
-const SETS: Record<string, typeof retest> = { '1': retest, medical };
+// A retest build runs one short set instead, or "all": the full suite and then both short sets.
+// Each is saved apart from a plain full run.
+const single = (set: typeof retest) => set.map(([id, q]) => ({ turns: [{ id, q }] }));
+const SETS: Record<string, { turns: { id: string; q: string }[] }[]> = {
+  '1': single(retest),
+  medical: single(medical),
+  all: [...evalCases, ...single(retest), ...single(medical)],
+};
 const SET = process.env.EXPO_PUBLIC_HUSH_RETEST ?? '';
-const CASES = SETS[SET] ? SETS[SET].map(([id, q]) => ({ turns: [{ id, q }] })) : evalCases;
+const CASES = SETS[SET] ?? evalCases;
 const KEY = SETS[SET] ? `hush.retest-results.${SET}` : 'hush.eval-results.v1';
 type Result = { id: string; q: string; answer: string; memory?: string; error?: string } & Timing;
 
